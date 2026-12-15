@@ -1,20 +1,32 @@
-import { ClipboardListIcon } from "lucide-react";
+import { PlusIcon } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { EncabezadoPagina } from "@/components/layout/encabezado-pagina";
-import { EstadoVacio } from "@/components/layout/estado-vacio";
+import { Button } from "@/components/ui/button";
+import { ListaRutinas } from "@/modulos/rutinas/componentes/lista-rutinas";
+import { listarRutinas } from "@/modulos/rutinas/consultas";
 
 export const metadata: Metadata = { title: "Rutinas" };
 
-export default function PaginaRutinas() {
+export default async function PaginaRutinas() {
+  const rutinas = await listarRutinas();
+
   return (
     <>
-      <EncabezadoPagina titulo="Rutinas" />
-      <EstadoVacio
-        icono={ClipboardListIcon}
-        titulo="Próximamente"
-        descripcion="Acá vas a armar rutinas y plantillas."
+      <EncabezadoPagina
+        titulo="Rutinas"
+        acciones={
+          rutinas.length > 0 && (
+            <Button asChild>
+              <Link href="/rutinas/nueva">
+                <PlusIcon /> Nueva
+              </Link>
+            </Button>
+          )
+        }
       />
+      <ListaRutinas rutinas={rutinas} />
     </>
   );
 }

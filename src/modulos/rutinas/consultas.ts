@@ -1,0 +1,97 @@
+import "server-only";
+
+import { cache } from "react";
+
+import { requerirUsuario } from "@/lib/auth";
+import { crearClienteServidor } from "@/lib/supabase/server";
+import type { Tables } from "@/types/database";
+
+import { esquemaId, type Parametros } from "./esquemas";
+
+export type RutinaResumen = {
+  id: string;
+  nombre: string;
+  alumno: { id: string; nombre: string; apellido: string } | null;
+  fecha_inicio: string | null;
+  semanas: number | null;
+  cantidadDias: number;
+  updated_at: string;
+};
+
+export async function listarRutinas(): Promise<RutinaResumen[]> {
+  await requerirUsuario();
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase
+    .from("rutinas")
+    .select(
+      "id, nombre, fecha_inicio, semanas, updated_at, alumno:alumnos(id, nombre, apellido), dias:rutina_dias(count)",
+    )
+    .order("updated_at", { ascending: false });
+
+  if (error) throw new Error(`No se pudieron cargar las rutinas: ${error.message}`);
+  return data.map(({ dias, ...rutina }) => ({ ...rutina, cantidadDias: dias[0]?.count ?? 0 }));
+}
+
+export type EjercicioDeDia = Parametros & {
+  id: string;
+  orden: number;
+  ejercicio: Pick<
+    Tables<"ejercicios">,
+    "id" | "nombre" | "nombre_es" | "imagen_inicio" | "musculos_primarios" | "equipamiento"
+  >;
+};
+
+export type DiaDeRutina = {
+  id: string;
+  orden: number;
+  nombre: string;
+  indicaciones: string | null;
+  ejercicios: EjercicioDeDia[];
+};
+
+export type Progresion = Pick<Tables<"rutina_progresiones">, "id" | "semana" | "orden" | "descripcion">;
+
+export type RutinaCompleta = Tables<"rutinas"> & {
+  alumno: { id: string; nombre: string; apellido: string } | null;
+  dias: DiaDeRutina[];
+  progresiones: Progresion[];
+};
+
+const porOrden = (a: { orden: number }, b: { orden: number }) => a.orden - b.orden;
+
+/** Rutina con días, ejercicios (en orden) y progresiones. Memoizada por request. */
+export const obtenerRutina = cache(async (id: string): Promise<RutinaCompleta | null> => {
+  if (!esquemaId.safeParse(id).success) return null;
+  await requerirUsuario();
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase
+    .from("rutinas")
+    .select(
+      `*,
+      alumno:alumnos(id, nombre, apellido),
+      dias:rutina_dias(id, orden, nombre, indicaciones,
+        ejercicios:rutina_ejercicios(id, orden, series, repeticiones, rir, descanso, carga, tecnica, notas,
+          ejercicio:ejercicios(id, nombre, nombre_es, imagen_inicio, musculos_primarios, equipamiento))),
+      progresiones:rutina_progresiones(id, semana, orden, descripcion)`,
+    )
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) throw new Error(`No se pudo cargar la rutina: ${error.message}`);
+  if (!data) return null;
+
+  const dias: DiaDeRutina[] = data.dias
+    .map((dia) => ({
+      ...dia,
+      ejercicios: dia.ejercicios
+        .filter((e): e is typeof e & { ejercicio: NonNullable<typeof e.ejercicio> } => e.ejercicio !== null)
+        .sort(porOrden),
+    }))
+    .sort(porOrden);
+
+  return {
+    ...data,
+    dias,
+    progresiones: [...data.progresiones].sort((a, b) => a.semana - b.semana || a.orden - b.orden),
+  };
+});

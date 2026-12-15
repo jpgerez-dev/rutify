@@ -3,7 +3,7 @@
 import { DumbbellIcon, Loader2Icon, PlusIcon, SearchIcon, SearchXIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useMemo, useRef } from "react";
 
 import { EstadoVacio } from "@/components/layout/estado-vacio";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { etiquetaEquipamiento, etiquetaMusculo } from "@/lib/etiquetas";
+import { useRenderIncremental } from "@/lib/render-incremental";
 import { actualizarParametroURL, quitarParametrosURL } from "@/lib/url";
 
 import type { EjercicioResumen } from "../consultas";
@@ -29,8 +30,6 @@ import { nombreVisible } from "../utilidades";
 import { BotonFavorito } from "./boton-favorito";
 import { ImagenEjercicio } from "./imagen-ejercicio";
 
-/** Cuántos ejercicios se renderizan por tanda (la lista crece al scrollear). */
-const PAGINA = 40;
 /** Valor de "sin filtro" en los Select (Radix no admite value=""). */
 const TODOS = "todos";
 
@@ -63,30 +62,10 @@ export function ListaEjercicios({ ejercicios }: { ejercicios: EjercicioResumen[]
   );
 
   // Render incremental: al cambiar los filtros se vuelve a la primera tanda.
-  const claveFiltros = `${filtros.vista}|${filtros.musculo}|${filtros.equipamiento}|${busqueda}`;
-  const [paginado, setPaginado] = useState({ clave: claveFiltros, limite: PAGINA });
-  const limite = paginado.clave === claveFiltros ? paginado.limite : PAGINA;
-  const visibles = filtrados.slice(0, limite);
-  const hayMas = filtrados.length > limite;
-
-  const cargarMas = useCallback(
-    () => setPaginado({ clave: claveFiltros, limite: limite + PAGINA }),
-    [claveFiltros, limite],
+  const { visibles, hayMas, cargarMas, centinela } = useRenderIncremental(
+    filtrados,
+    `${filtros.vista}|${filtros.musculo}|${filtros.equipamiento}|${busqueda}`,
   );
-
-  const centinela = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const elemento = centinela.current;
-    if (!elemento || !hayMas) return;
-    const observador = new IntersectionObserver(
-      (entradas) => {
-        if (entradas.some((e) => e.isIntersecting)) cargarMas();
-      },
-      { rootMargin: "800px 0px" },
-    );
-    observador.observe(elemento);
-    return () => observador.disconnect();
-  }, [hayMas, cargarMas]);
 
   const inputBusqueda = useRef<HTMLInputElement>(null);
   const hayFiltros = Boolean(filtros.busqueda || filtros.musculo || filtros.equipamiento);

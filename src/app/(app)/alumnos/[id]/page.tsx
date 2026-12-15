@@ -1,5 +1,13 @@
-import { MailIcon, MessageCircleIcon, PhoneIcon, TriangleAlertIcon } from "lucide-react";
+import {
+  ClipboardListIcon,
+  MailIcon,
+  MessageCircleIcon,
+  PhoneIcon,
+  PlusIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { DatoFicha as Dato, SeccionFicha as Seccion, SIN_DATO } from "@/components/layout/ficha";
@@ -91,6 +99,32 @@ export default async function PaginaAlumno(props: PageProps<"/alumnos/[id]">) {
       )}
 
       <div className="grid gap-4 md:grid-cols-2">
+        <Seccion titulo="Rutinas" className="md:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted-foreground">
+              {cantidadRutinas === 0
+                ? "Todavía no tiene rutinas."
+                : cantidadRutinas === 1
+                  ? "Tiene 1 rutina."
+                  : `Tiene ${cantidadRutinas} rutinas.`}
+            </p>
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+              {cantidadRutinas > 0 && (
+                <Button asChild variant="outline">
+                  <Link href={`/rutinas?q=${encodeURIComponent(nombreCompleto)}`}>
+                    <ClipboardListIcon /> Ver rutinas
+                  </Link>
+                </Button>
+              )}
+              <Button asChild className={cn(cantidadRutinas === 0 && "col-span-2")}>
+                <Link href={`/rutinas/nueva?alumno=${alumno.id}`}>
+                  <PlusIcon /> Armar rutina
+                </Link>
+              </Button>
+            </div>
+          </div>
+        </Seccion>
+
         <Seccion titulo="Datos">
           <dl>
             <Dato etiqueta="Teléfono">{alumno.telefono ?? SIN_DATO}</Dato>
