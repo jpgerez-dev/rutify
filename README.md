@@ -10,7 +10,8 @@ Gestión de alumnos y rutinas de gimnasio para personal trainers, con exportaci�
 4. En Supabase → Authentication → Sign In / Providers: **desactivar "Allow new users to sign up"** y crear el usuario del entrenador en Authentication → Users.
 5. `npx supabase login` y `npx supabase link --project-ref <ref>`
 6. `npm run db:push` y `npm run db:types`
-7. `npm run dev` y abrir http://localhost:3000
+7. `npm run seed:ejercicios` para cargar la biblioteca de ejercicios (con imágenes) al usuario de `ENTRENADOR_EMAIL`
+8. `npm run dev` y abrir http://localhost:3000
 
 Ver `CLAUDE.md` para la arquitectura y las convenciones.
 

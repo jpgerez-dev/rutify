@@ -2,6 +2,7 @@ import { MailIcon, MessageCircleIcon, PhoneIcon, TriangleAlertIcon } from "lucid
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { DatoFicha as Dato, SeccionFicha as Seccion, SIN_DATO } from "@/components/layout/ficha";
 import { VolverA } from "@/components/layout/volver-a";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,34 +19,6 @@ export async function generateMetadata(props: PageProps<"/alumnos/[id]">): Promi
   const alumno = await obtenerAlumno(id);
   return { title: alumno ? `${alumno.nombre} ${alumno.apellido}` : "Alumno" };
 }
-
-function Seccion({
-  titulo,
-  children,
-  className,
-}: {
-  titulo: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <section className={cn("rounded-2xl border bg-card p-4 sm:p-5", className)}>
-      <h2 className="mb-2 text-sm font-medium text-muted-foreground">{titulo}</h2>
-      {children}
-    </section>
-  );
-}
-
-function Dato({ etiqueta, children }: { etiqueta: string; children: React.ReactNode }) {
-  return (
-    <div className="flex justify-between gap-4 py-2 text-sm not-last:border-b">
-      <dt className="text-muted-foreground">{etiqueta}</dt>
-      <dd className="min-w-0 text-right font-medium break-words">{children}</dd>
-    </div>
-  );
-}
-
-const SIN_DATO = <span className="font-normal text-muted-foreground">Sin cargar</span>;
 
 export default async function PaginaAlumno(props: PageProps<"/alumnos/[id]">) {
   const { id } = await props.params;

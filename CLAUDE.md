@@ -31,9 +31,13 @@ npm run db:push      # aplicar migraciones pendientes al proyecto vinculado
 npm run db:types     # regenerar src/types/database.ts desde el proyecto vinculado
 npm run db:advisors  # chequeos de seguridad/performance de Supabase
 npx supabase migration new <nombre>   # crear una migración nueva (nunca inventar el nombre a mano)
+
+npm run seed:ejercicios                        # biblioteca de free-exercise-db para ENTRENADOR_EMAIL
+npm run seed:ejercicios -- --email <email>     # para otro usuario (p. ej. el temporal de las pruebas)
+npm run seed:ejercicios -- --sin-imagenes      # solo filas (las imágenes ya están en Storage)
 ```
 
-No hay Docker: se desarrolla contra un **proyecto Supabase cloud de desarrollo**. La CLI v3 apunta a local por defecto, por eso los scripts usan `--remote`.
+No hay Docker: se desarrolla contra un **proyecto Supabase cloud de desarrollo**. La CLI v3 apunta a local por defecto, por eso los scripts usan `--remote`. El plan gratis **pausa el proyecto tras ~7 días sin uso**: si la CLI o el seed dan `fetch failed` o el dominio `*.supabase.co` no resuelve, `npx supabase projects list` muestra `INACTIVE` y hay que restaurarlo desde el dashboard.
 
 ## Estructura
 
@@ -85,7 +89,7 @@ scripts/                   # seed de ejercicios (free-exercise-db)
 ## Storage
 
 - Buckets públicos de lectura: `ejercicios` y `marca`. En la base se guarda el **path**, no la URL.
-- Paths: `dataset/<id_externo>/{0,1}.jpg` (seed), `<uid>/<ejercicio_id>/{inicio,fin}.jpg` (propios), `<uid>/logo.<ext>`.
+- Paths: `dataset/<id_externo>/{0,1}.jpg` (seed), `<uid>/<ejercicio_id>/{inicio,fin}-<timestamp>.jpg` (propios), `<uid>/logo.<ext>`. Las fotos propias cambian de nombre en cada subida para que el CDN nunca sirva una versión vieja; la acción borra la anterior.
 - Escritura solo dentro de la carpeta `<uid>/` (políticas en `storage.objects`).
 - Imágenes siempre en **JPEG/PNG redimensionado (~600px)**: react-pdf no soporta WebP y el PDF tiene que ser liviano para WhatsApp. Las fotos propias se redimensionan en el navegador antes de subir.
 
@@ -94,7 +98,8 @@ scripts/                   # seed de ejercicios (free-exercise-db)
 - `cacheComponents` desactivado: todo depende de la sesión y Cache Components exige runtime Node (complica Cloudflare Workers).
 - Nada exclusivo de Vercel: `images.unoptimized`, sin ISR ni Edge Config. El deploy será en Cloudflare (`@opennextjs/cloudflare`) o Netlify.
 - PDF en el cliente: portable a cualquier hosting y permite compartir con la Web Share API (WhatsApp).
-- Biblioteca de ejercicios (~870) filtrada en el cliente: búsqueda instantánea sin tildes.
+- Biblioteca de ejercicios (~890) filtrada en el cliente: búsqueda instantánea sin tildes (`modulos/ejercicios/filtros.ts`, reutilizable en el constructor). PostgREST corta en 1000 filas: las lecturas de tablas grandes se paginan con `.range()`.
+- Ejercicios: cada entrenador tiene su copia de la biblioteca (filas con `id_externo`); las imágenes del dataset se comparten. Los nombres se tradujeron a mano (`scripts/datos/nombres-es.json`); las instrucciones del dataset quedan en inglés y el entrenador las escribe en español al editar (`instrucciones_es`). Los del dataset no se eliminan, se archivan (si no, volverían con el seed). Claves de músculos/equipo/categoría en inglés en la base, etiquetas en `src/lib/etiquetas.ts`.
 - Constructor de rutinas con guardado por operación (sin botón "Guardar" global).
 
 ## Variables de entorno
@@ -106,8 +111,8 @@ Ver `.env.example`. `NEXT_PUBLIC_*` llega al navegador; `SUPABASE_SECRET_KEY` so
 | Etapa | Tema | Estado |
 |---|---|---|
 | 1 | Setup, Supabase, login y layout | ✅ Hecha (mergeada en `main`) |
-| 2 | ABM de alumnos | ✅ Hecha (rama `etapa-2-alumnos`, PR pendiente) |
-| 3 | Biblioteca de ejercicios + seed de free-exercise-db | Pendiente |
+| 2 | ABM de alumnos | ✅ Hecha (mergeada en `main`) |
+| 3 | Biblioteca de ejercicios + seed de free-exercise-db | ✅ Hecha (rama `etapa-3-ejercicios`, PR pendiente) |
 | 4 | Constructor de rutinas | Pendiente |
 | 5 | Duplicar rutina y plantillas | Pendiente |
 | 6 | Ficha del alumno con historial de rutinas | Pendiente |
@@ -120,7 +125,7 @@ Ver `.env.example`. `NEXT_PUBLIC_*` llega al navegador; `SUPABASE_SECRET_KEY` so
 - **Claude solo commitea en la rama de la etapa.** No hace push, no abre PRs, no mergea ni usa `gh`: el usuario hace el push, abre el PR y lo mergea desde GitHub.
 - Commits **sin `Co-Authored-By` ni ninguna atribución** (configurado en `.claude/settings.json`).
 - Al terminar cada etapa: `npm run check && npm run build`, prueba en el navegador en viewport mobile, commit y lista de qué probar a mano.
-- El repo vive en OneDrive: `next dev` es muy lento (compilaciones de 20–50 s). Para pruebas E2E usar `npm run build && npx next start -p 3100`.
+- Para pruebas E2E usar `npm run build && npx next start -p 3100`.
 - Pruebas con Playwright: si la ventana del navegador queda tapada, Chrome frena el render y las acciones dan timeout → `page.bringToFront()`. Usar un usuario temporal creado con la Admin API (secret key) y borrarlo al final (sus datos se borran en cascada).
 - Supabase-js: en un insert de varias filas, las columnas que faltan en alguna fila llegan como NULL (no toman el default). Mandar todas las columnas en todas las filas.
 - Fuente de ejercicios: free-exercise-db (github.com/yuhonas/free-exercise-db, Unlicense). Imágenes copiadas a Storage, nunca hotlink.

@@ -12,7 +12,8 @@
     "db:link": "supabase link",
     "db:push": "supabase db push --remote --yes",
     "db:types": "supabase gen types typescript --remote --schema public > src/types/database.ts",
-    "db:advisors": "supabase db advisors --remote"
+    "db:advisors": "supabase db advisors --remote",
+    "seed:ejercicios": "tsx scripts/seed-ejercicios.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.5",
@@ -42,6 +43,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.5",
+    "sharp": "^0.35.5",
     "supabase": "^3.0.0",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
