@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { coincideBusqueda, iniciales } from "@/lib/texto";
+import { actualizarParametroURL as actualizarParametro } from "@/lib/url";
 import { cn } from "@/lib/utils";
 
 import type { AlumnoResumen } from "../consultas";
@@ -18,15 +19,6 @@ import { etiquetaNivel } from "../esquemas";
 
 const FILTROS = ["activos", "inactivos", "todos"] as const;
 type Filtro = (typeof FILTROS)[number];
-
-/** Actualiza la URL sin recargar (sincroniza con useSearchParams). */
-function actualizarParametro(clave: string, valor: string, valorPorDefecto: string) {
-  const params = new URLSearchParams(window.location.search);
-  if (valor === valorPorDefecto || valor === "") params.delete(clave);
-  else params.set(clave, valor);
-  const query = params.toString();
-  window.history.replaceState(null, "", query ? `?${query}` : window.location.pathname);
-}
 
 export function ListaAlumnos({ alumnos }: { alumnos: AlumnoResumen[] }) {
   const searchParams = useSearchParams();
