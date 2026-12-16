@@ -54,7 +54,8 @@ src/
   components/ui            # shadcn
   components/layout        # navegación, encabezados, estados vacíos
   lib/supabase/            # client.ts (navegador), server.ts, proxy.ts
-  lib/auth.ts              # requerirUsuario() (DAL, usa getClaims)
+  lib/auth.ts              # requerirUsuario() redirige; obtenerUsuario() da null (DAL, usa getClaims)
+  app/api/                 # Route Handlers (solo lecturas que el cliente pide aparte)
   lib/acciones.ts          # ResultadoAccion, exito/fallo, mensajeErrorBD
   types/database.ts        # GENERADO con npm run db:types
 supabase/migrations        # SQL versionado
@@ -72,6 +73,11 @@ scripts/                   # seed de ejercicios (free-exercise-db)
   4. llama a `revalidatePath` de lo que cambió.
 - **Formularios**: react-hook-form + zodResolver, `useTransition` para el estado "pendiente", botón deshabilitado con spinner mientras guarda, errores por campo (`FieldError`) y error general en un toast o alerta. Todos los formularios manejan carga y error.
 - Lecturas en Server Components llamando a `requerirUsuario()` primero (si no hay sesión, redirige).
+- Route Handlers (`app/api/*`): `obtenerUsuario()` y 401 si es null; el proxy ya responde 401 JSON (no redirect) a `/api/*` sin sesión.
+- UI optimista: `useOptimistic` + `useTransition`; si la acción falla, el estado vuelve solo y se avisa con un toast. Un `setState` que tiene que verse antes del primer `await` va afuera de la transición.
+- react-hook-form: `formState.isDirty` (y el resto de `formState`) solo se calcula si se lee durante el render; para saber si algo cambió dentro del submit, comparar con los valores originales.
+- Cualquier `revalidatePath` en una acción re-renderiza la página actual en la misma respuesta: al borrar lo que muestra la página, navegar con `router.replace` dentro de la misma transición.
+- Listas largas: `useRenderIncremental` (`lib/render-incremental.ts`) renderiza de a 40.
 - Errores de Postgres → `mensajeErrorBD()`; nunca mostrar mensajes crudos de la base.
 - Textos de UI en español rioplatense, cortos y claros.
 
@@ -100,7 +106,8 @@ scripts/                   # seed de ejercicios (free-exercise-db)
 - PDF en el cliente: portable a cualquier hosting y permite compartir con la Web Share API (WhatsApp).
 - Biblioteca de ejercicios (~890) filtrada en el cliente: búsqueda instantánea sin tildes (`modulos/ejercicios/filtros.ts`, reutilizable en el constructor). PostgREST corta en 1000 filas: las lecturas de tablas grandes se paginan con `.range()`.
 - Ejercicios: cada entrenador tiene su copia de la biblioteca (filas con `id_externo`); las imágenes del dataset se comparten. Los nombres se tradujeron a mano (`scripts/datos/nombres-es.json`); las instrucciones del dataset quedan en inglés y el entrenador las escribe en español al editar (`instrucciones_es`). Los del dataset no se eliminan, se archivan (si no, volverían con el seed). Claves de músculos/equipo/categoría en inglés en la base, etiquetas en `src/lib/etiquetas.ts`.
-- Constructor de rutinas con guardado por operación (sin botón "Guardar" global).
+- Constructor de rutinas con guardado por operación (sin botón "Guardar" global). Cada cambio es una `Operacion` (`componentes/constructor/contexto.ts`) que se aplica al instante con `useOptimistic` y después llama a su acción. Los ejercicios recién agregados tienen un id provisorio (no se editan ni arrastran hasta que responde el servidor). Reordenar: @dnd-kit con handle (`touch-none`) y teclado.
+- El selector de ejercicios del constructor pide la biblioteca a `/api/ejercicios` (una vez, se renueva pasado un minuto) en vez de mandarla en el RSC de la página: si no, viajaría en cada refresco tras cada operación.
 
 ## Variables de entorno
 
@@ -112,8 +119,8 @@ Ver `.env.example`. `NEXT_PUBLIC_*` llega al navegador; `SUPABASE_SECRET_KEY` so
 |---|---|---|
 | 1 | Setup, Supabase, login y layout | ✅ Hecha (mergeada en `main`) |
 | 2 | ABM de alumnos | ✅ Hecha (mergeada en `main`) |
-| 3 | Biblioteca de ejercicios + seed de free-exercise-db | ✅ Hecha (rama `etapa-3-ejercicios`, PR pendiente) |
-| 4 | Constructor de rutinas | Pendiente |
+| 3 | Biblioteca de ejercicios + seed de free-exercise-db | ✅ Hecha (mergeada en `main`) |
+| 4 | Constructor de rutinas | ✅ Hecha (rama `etapa-4-rutinas`, PR pendiente) |
 | 5 | Duplicar rutina y plantillas | Pendiente |
 | 6 | Ficha del alumno con historial de rutinas | Pendiente |
 | 7 | PDF | Pendiente |

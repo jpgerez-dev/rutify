@@ -51,6 +51,11 @@ export async function actualizarSesion(request: NextRequest) {
   const autenticado = Boolean(data?.claims?.sub);
   const { pathname } = request.nextUrl;
 
+  if (!autenticado && pathname.startsWith("/api/")) {
+    // Las APIs las consume fetch: un redirect a /login devolvería HTML.
+    return NextResponse.json({ error: "Sesión vencida." }, { status: 401 });
+  }
+
   if (!autenticado && !esRutaPublica(pathname)) {
     return redirigirConCookies(request, respuesta, "/login");
   }
