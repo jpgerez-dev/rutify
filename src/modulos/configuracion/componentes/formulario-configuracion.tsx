@@ -120,8 +120,11 @@ export function FormularioConfiguracion({
     defaultValues: aValoresConfiguracion(configuracion),
     mode: "onTouched",
   });
-  const { errors } = form.formState;
+  const { errors, isDirty } = form.formState;
   const valores = useWatch({ control: form.control });
+  const logoGuardado = configuracion?.logo_path ?? null;
+  const logoCambiado =
+    logo.tipo === "nuevo" || (logo.tipo === "guardado" ? logo.path : null) !== logoGuardado;
 
   const onSubmit = form.handleSubmit((datos) => {
     // Fuera de la transición: así el texto del botón cambia al instante.
@@ -170,7 +173,13 @@ export function FormularioConfiguracion({
   });
 
   return (
-    <form onSubmit={onSubmit} noValidate className="grid gap-8 md:grid-cols-[minmax(0,1fr)_20rem] md:items-start">
+    <form
+      onSubmit={onSubmit}
+      noValidate
+      // Con cambios sin guardar no se cambia de sección deslizando (ver deslizar-secciones.ts).
+      data-cambios-sin-guardar={isDirty || logoCambiado || undefined}
+      className="grid gap-8 md:grid-cols-[minmax(0,1fr)_20rem] md:items-start"
+    >
       <fieldset disabled={pendiente} className="flex min-w-0 flex-col gap-8">
         <FieldSet>
           <FieldLegend>Tu marca</FieldLegend>

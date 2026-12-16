@@ -111,6 +111,7 @@ scripts/                   # seed de ejercicios (free-exercise-db)
 - Ejercicios: cada entrenador tiene su copia de la biblioteca (filas con `id_externo`); las imágenes del dataset se comparten. Los nombres se tradujeron a mano (`scripts/datos/nombres-es.json`); las instrucciones del dataset quedan en inglés y el entrenador las escribe en español al editar (`instrucciones_es`). Los del dataset no se eliminan, se archivan (si no, volverían con el seed). Claves de músculos/equipo/categoría en inglés en la base, etiquetas en `src/lib/etiquetas.ts`.
 - Constructor de rutinas con guardado por operación (sin botón "Guardar" global). Cada cambio es una `Operacion` (`componentes/constructor/contexto.ts`) que se aplica al instante con `useOptimistic` y después llama a su acción. Los ejercicios recién agregados tienen un id provisorio (no se editan ni arrastran hasta que responde el servidor). Reordenar: @dnd-kit con handle (`touch-none`) y teclado.
 - El selector de ejercicios del constructor pide la biblioteca a `/api/ejercicios` (una vez, se renueva pasado un minuto) en vez de mandarla en el RSC de la página: si no, viajaría en cada refresco tras cada operación.
+- Deslizar el dedo a los costados pasa a la sección vecina de la barra inferior (`components/layout/deslizar-secciones.ts`), solo en las páginas principales (las de detalle no). No arranca sobre campos de texto, `[data-sin-gestos]`, contenedores con scroll horizontal ni a menos de 24 px del borde (el "atrás" del sistema), ni con un diálogo, drawer o menú abierto. Un formulario con cambios sin guardar se marca con `data-cambios-sin-guardar` para bloquearlo. La animación usa `html[data-gesto]` en `globals.css` y respeta `prefers-reduced-motion`.
 
 ## Deploy
 
@@ -120,6 +121,7 @@ scripts/                   # seed de ejercicios (free-exercise-db)
 - Una sola base de Supabase (`Rutify`, sa-east-1) para desarrollo y producción: las migraciones se aplican directo sobre datos reales. Las pruebas E2E usan usuarios temporales (RLS los aísla) y se borran al final.
 - Supabase Auth: registro deshabilitado (verificar con `GET <url>/auth/v1/settings` → `disable_signup: true`) y "Site URL" = la URL de Netlify.
 - Plan gratis de Netlify: 300 créditos/mes; cada deploy de producción gasta 15 (~20 por mes). Las funciones corren en Ohio (elegir São Paulo requiere plan Pro): si se siente lento, es lo primero a mirar.
+- El plan gratis agrega el cartel "Powered by Netlify" (iframe fijo abajo a la derecha, ~197×64 px) que tapa Ejercicios y Ajustes en la barra inferior del celular. No se oculta (son las condiciones del plan): por eso existe el gesto de deslizar.
 
 ## Variables de entorno
 
@@ -137,7 +139,8 @@ Ver `.env.example`. `NEXT_PUBLIC_*` llega al navegador; `SUPABASE_SECRET_KEY` so
 | 6 | Ficha del alumno con historial de rutinas | ✅ Hecha (mergeada en `main`) |
 | 7 | PDF | ✅ Hecha (mergeada en `main`) |
 | 8 | Configuración del entrenador | ✅ Hecha (mergeada en `main`) |
-| 9 | Deploy en Netlify | En curso (rama `etapa-9-deploy`) |
+| 9 | Deploy en Netlify | ✅ Hecha (mergeada en `main`) |
+| 10 | Deslizar entre secciones | En curso (rama `etapa-10-deslizar`) |
 
 ## Flujo de trabajo
 

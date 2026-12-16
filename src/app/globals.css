@@ -137,3 +137,43 @@
     -webkit-tap-highlight-color: transparent;
   }
 }
+
+/*
+ * Deslizar entre secciones (components/layout/deslizar-secciones.ts): la página
+ * actual se corre hacia el costado mientras carga la siguiente, que entra del otro lado.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-gesto^="sale-"] main > * {
+    transition:
+      transform 150ms ease-out,
+      opacity 150ms ease-out;
+  }
+  html[data-gesto="sale-siguiente"] main > * {
+    transform: translateX(-24px);
+    opacity: 0.4;
+  }
+  html[data-gesto="sale-anterior"] main > * {
+    transform: translateX(24px);
+    opacity: 0.4;
+  }
+  html[data-gesto="entra-siguiente"] main > * {
+    animation: gesto-entra-siguiente 220ms ease-out;
+  }
+  html[data-gesto="entra-anterior"] main > * {
+    animation: gesto-entra-anterior 220ms ease-out;
+  }
+}
+
+@keyframes gesto-entra-siguiente {
+  from {
+    transform: translateX(24px);
+    opacity: 0.4;
+  }
+}
+
+@keyframes gesto-entra-anterior {
+  from {
+    transform: translateX(-24px);
+    opacity: 0.4;
+  }
+}
