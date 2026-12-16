@@ -53,6 +53,8 @@ export type Progresion = Pick<Tables<"rutina_progresiones">, "id" | "semana" | "
 
 export type RutinaCompleta = Tables<"rutinas"> & {
   alumno: { id: string; nombre: string; apellido: string } | null;
+  /** Rutina o plantilla de la que salió esta copia (null si no es copia o se borró). */
+  origen: { id: string; nombre: string; esPlantilla: boolean } | null;
   dias: DiaDeRutina[];
   progresiones: Progresion[];
 };
@@ -80,6 +82,18 @@ export const obtenerRutina = cache(async (id: string): Promise<RutinaCompleta | 
   if (error) throw new Error(`No se pudo cargar la rutina: ${error.message}`);
   if (!data) return null;
 
+  // Aparte: el embed de una FK a la misma tabla es ambiguo en PostgREST.
+  let origen: RutinaCompleta["origen"] = null;
+  if (data.origen_id) {
+    const { data: fila, error: errorOrigen } = await supabase
+      .from("rutinas")
+      .select("id, nombre, alumno_id")
+      .eq("id", data.origen_id)
+      .maybeSingle();
+    if (errorOrigen) throw new Error(`No se pudo cargar la rutina: ${errorOrigen.message}`);
+    if (fila) origen = { id: fila.id, nombre: fila.nombre, esPlantilla: fila.alumno_id === null };
+  }
+
   const dias: DiaDeRutina[] = data.dias
     .map((dia) => ({
       ...dia,
@@ -91,6 +105,7 @@ export const obtenerRutina = cache(async (id: string): Promise<RutinaCompleta | 
 
   return {
     ...data,
+    origen,
     dias,
     progresiones: [...data.progresiones].sort((a, b) => a.semana - b.semana || a.orden - b.orden),
   };

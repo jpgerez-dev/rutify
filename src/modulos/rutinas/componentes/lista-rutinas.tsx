@@ -134,7 +134,7 @@ export function ListaRutinas({ rutinas }: { rutinas: RutinaResumen[] }) {
             busqueda
               ? `No encontramos "${busqueda}".`
               : vista === "plantillas"
-                ? "Creá una rutina sin alumno para usarla como base con varios alumnos."
+                ? "Creá una rutina sin alumno, o guardá la de un alumno como plantilla desde su menú (⋮), para reusarla con otros."
                 : "Creá una rutina y elegí para qué alumno es."
           }
         />

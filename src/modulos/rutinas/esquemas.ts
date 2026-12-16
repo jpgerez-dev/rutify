@@ -65,6 +65,19 @@ export function aValoresRutina(fila: Tables<"rutinas">): DatosRutina {
 }
 
 // -----------------------------------------------------------------------------
+// Duplicar (copia para el mismo u otro alumno, guardar como plantilla o usar una)
+// -----------------------------------------------------------------------------
+export const esquemaDuplicar = esquemaRutina.pick({ nombre: true, alumno_id: true, fecha_inicio: true });
+export type DatosDuplicar = z.infer<typeof esquemaDuplicar>;
+
+const SUFIJO_COPIA = " (copia)";
+
+/** "Fuerza enero" → "Fuerza enero (copia)", sin pasarse del máximo de 120. */
+export function nombreCopia(nombre: string): string {
+  return `${nombre.slice(0, 120 - SUFIJO_COPIA.length)}${SUFIJO_COPIA}`;
+}
+
+// -----------------------------------------------------------------------------
 // Día
 // -----------------------------------------------------------------------------
 export const esquemaDia = z.object({

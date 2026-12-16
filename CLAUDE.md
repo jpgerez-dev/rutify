@@ -89,7 +89,7 @@ scripts/                   # seed de ejercicios (free-exercise-db)
 - Funciones SQL: `security invoker` y `set search_path = ''`. Nunca `security definer` para "arreglar" un permiso.
 - `rutinas.alumno_id` null = plantilla (`es_plantilla` es una columna generada).
 - `orden` en `rutina_dias` y `rutina_ejercicios` es único y `deferrable`: reordenar con `reordenar_dias` / `reordenar_ejercicios` (RPC).
-- Duplicar o crear desde plantilla: RPC `duplicar_rutina(p_rutina_id, p_alumno_id?, p_nombre?)`.
+- Duplicar o crear desde plantilla: RPC `duplicar_rutina(p_rutina_id, p_alumno_id?, p_nombre?, p_fecha_inicio?)`. La copia guarda `origen_id` (FK compuesta, `on delete set null (origen_id)`). La fecha la manda la app (`hoyISO()`): la base está en UTC y `current_date` da "mañana" a la noche en Argentina.
 - Después de cada migración: `npm run db:push && npm run db:types && npm run db:advisors`.
 
 ## Storage
@@ -120,8 +120,8 @@ Ver `.env.example`. `NEXT_PUBLIC_*` llega al navegador; `SUPABASE_SECRET_KEY` so
 | 1 | Setup, Supabase, login y layout | ✅ Hecha (mergeada en `main`) |
 | 2 | ABM de alumnos | ✅ Hecha (mergeada en `main`) |
 | 3 | Biblioteca de ejercicios + seed de free-exercise-db | ✅ Hecha (mergeada en `main`) |
-| 4 | Constructor de rutinas | ✅ Hecha (rama `etapa-4-rutinas`, PR pendiente) |
-| 5 | Duplicar rutina y plantillas | Pendiente |
+| 4 | Constructor de rutinas | ✅ Hecha (mergeada en `main`) |
+| 5 | Duplicar rutina y plantillas | ✅ Hecha (rama `etapa-5-plantillas`, PR pendiente) |
 | 6 | Ficha del alumno con historial de rutinas | Pendiente |
 | 7 | PDF | Pendiente |
 | 8 | Configuración del entrenador | Pendiente |

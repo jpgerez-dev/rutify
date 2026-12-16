@@ -1,4 +1,4 @@
-import { CalendarIcon, CopyIcon, RepeatIcon, TargetIcon, UserIcon } from "lucide-react";
+import { CalendarIcon, CopyIcon, GitForkIcon, RepeatIcon, TargetIcon, UserIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { VolverA } from "@/components/layout/volver-a";
 import { Badge } from "@/components/ui/badge";
 import { formatearFecha } from "@/lib/fechas";
+import { listarAlumnos } from "@/modulos/alumnos/consultas";
 import { AccionesRutina } from "@/modulos/rutinas/componentes/acciones-rutina";
 import { ConstructorRutina } from "@/modulos/rutinas/componentes/constructor/constructor-rutina";
 import { ProgresionesRutina } from "@/modulos/rutinas/componentes/progresiones-rutina";
@@ -19,10 +20,10 @@ export async function generateMetadata(props: PageProps<"/rutinas/[id]">): Promi
 
 export default async function PaginaRutina(props: PageProps<"/rutinas/[id]">) {
   const { id } = await props.params;
-  const rutina = await obtenerRutina(id);
+  const [rutina, alumnos] = await Promise.all([obtenerRutina(id), listarAlumnos()]);
   if (!rutina) notFound();
 
-  const { alumno } = rutina;
+  const { alumno, origen } = rutina;
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-8">
@@ -60,10 +61,26 @@ export default async function PaginaRutina(props: PageProps<"/rutinas/[id]">) {
                   {rutina.semanas === 1 ? "1 semana" : `${rutina.semanas} semanas`}
                 </li>
               )}
+              {origen && (
+                <li className="min-w-0">
+                  <Link
+                    href={`/rutinas/${origen.id}`}
+                    className="inline-flex min-h-9 max-w-full items-center gap-1.5 underline-offset-4 hover:text-foreground hover:underline"
+                  >
+                    <GitForkIcon className="size-4 shrink-0" aria-hidden />
+                    <span className="truncate">
+                      {origen.esPlantilla ? "Desde la plantilla" : "Copia de"} «{origen.nombre}»
+                    </span>
+                  </Link>
+                </li>
+              )}
             </ul>
           </div>
           <div className="flex shrink-0 gap-2">
-            <AccionesRutina rutinaId={rutina.id} nombre={rutina.nombre} alumnoId={alumno?.id ?? null} />
+            <AccionesRutina
+              rutina={{ id: rutina.id, nombre: rutina.nombre, alumno_id: rutina.alumno_id }}
+              alumnos={alumnos}
+            />
           </div>
         </header>
 
