@@ -1,5 +1,7 @@
 /** Utilidades de ejercicios compartidas entre servidor y cliente. */
 
+import { urlPublicaStorage } from "@/lib/storage";
+
 export const BUCKET_EJERCICIOS = "ejercicios";
 
 export const POSICIONES_IMAGEN = ["inicio", "fin"] as const;
@@ -12,9 +14,7 @@ export function nombreVisible(ejercicio: { nombre: string; nombre_es: string | n
 
 /** URL pública de una imagen guardada en el bucket (en la base se guarda el path). */
 export function urlImagenEjercicio(path: string | null | undefined): string | null {
-  if (!path) return null;
-  const pathCodificado = path.split("/").map(encodeURIComponent).join("/");
-  return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${BUCKET_EJERCICIOS}/${pathCodificado}`;
+  return path ? urlPublicaStorage(BUCKET_EJERCICIOS, path) : null;
 }
 
 /**

@@ -62,7 +62,13 @@ export type EjercicioDeDia = Parametros & {
   orden: number;
   ejercicio: Pick<
     Tables<"ejercicios">,
-    "id" | "nombre" | "nombre_es" | "imagen_inicio" | "musculos_primarios" | "equipamiento"
+    | "id"
+    | "nombre"
+    | "nombre_es"
+    | "imagen_inicio"
+    | "imagen_fin"
+    | "musculos_primarios"
+    | "equipamiento"
   >;
 };
 
@@ -98,7 +104,7 @@ export const obtenerRutina = cache(async (id: string): Promise<RutinaCompleta | 
       alumno:alumnos(id, nombre, apellido),
       dias:rutina_dias(id, orden, nombre, indicaciones,
         ejercicios:rutina_ejercicios(id, orden, series, repeticiones, rir, descanso, carga, tecnica, notas,
-          ejercicio:ejercicios(id, nombre, nombre_es, imagen_inicio, musculos_primarios, equipamiento))),
+          ejercicio:ejercicios(id, nombre, nombre_es, imagen_inicio, imagen_fin, musculos_primarios, equipamiento))),
       progresiones:rutina_progresiones(id, semana, orden, descripcion)`,
     )
     .eq("id", id)

@@ -164,6 +164,7 @@ function ContenidoSelector({
             nombre: ejercicio.nombre,
             nombre_es: ejercicio.nombre_es,
             imagen_inicio: ejercicio.imagen_inicio,
+            imagen_fin: null, // no está en la biblioteca resumida; llega al refrescar
             musculos_primarios: ejercicio.musculos_primarios,
             equipamiento: ejercicio.equipamiento,
           },
