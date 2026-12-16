@@ -104,7 +104,8 @@ scripts/                   # seed de ejercicios (free-exercise-db)
 
 - `cacheComponents` desactivado: todo depende de la sesión y Cache Components exige runtime Node (complica Cloudflare Workers).
 - Nada exclusivo de Vercel: `images.unoptimized`, sin ISR ni Edge Config. El deploy será en Cloudflare (`@opennextjs/cloudflare`) o Netlify.
-- PDF en el cliente: portable a cualquier hosting y permite compartir con la Web Share API (WhatsApp).
+- PDF en el cliente: portable a cualquier hosting y permite compartir con la Web Share API (WhatsApp). `modulos/pdf/`: `datos.ts` arma los datos en el servidor (sin URLs), `generar.tsx` se carga con `import()` recién al tocar el botón (react-pdf pesa), baja las imágenes de Storage y las achica a 360 px (JPEG 0,78) en un canvas antes de pasarlas al documento. Compartir va en dos toques (generar → "Compartir"): iOS exige que `navigator.share` salga directo de un gesto.
+- react-pdf (`documento.tsx`): fuente Helvetica (estándar, no se embebe). Un `lineHeight` sin unidad se convierte a puntos con el `fontSize` del mismo estilo y se hereda así; en `<Page>` hace que no se dibujen los elementos `fixed` (el pie), por eso va en una `View` contenedora. `minPresenceAhead` no sirve en el primer hijo: para que un título no quede solo al pie de la página se agrupa con su primer elemento en un `View wrap={false}`.
 - Biblioteca de ejercicios (~890) filtrada en el cliente: búsqueda instantánea sin tildes (`modulos/ejercicios/filtros.ts`, reutilizable en el constructor). PostgREST corta en 1000 filas: las lecturas de tablas grandes se paginan con `.range()`.
 - Ejercicios: cada entrenador tiene su copia de la biblioteca (filas con `id_externo`); las imágenes del dataset se comparten. Los nombres se tradujeron a mano (`scripts/datos/nombres-es.json`); las instrucciones del dataset quedan en inglés y el entrenador las escribe en español al editar (`instrucciones_es`). Los del dataset no se eliminan, se archivan (si no, volverían con el seed). Claves de músculos/equipo/categoría en inglés en la base, etiquetas en `src/lib/etiquetas.ts`.
 - Constructor de rutinas con guardado por operación (sin botón "Guardar" global). Cada cambio es una `Operacion` (`componentes/constructor/contexto.ts`) que se aplica al instante con `useOptimistic` y después llama a su acción. Los ejercicios recién agregados tienen un id provisorio (no se editan ni arrastran hasta que responde el servidor). Reordenar: @dnd-kit con handle (`touch-none`) y teclado.
@@ -123,8 +124,8 @@ Ver `.env.example`. `NEXT_PUBLIC_*` llega al navegador; `SUPABASE_SECRET_KEY` so
 | 3 | Biblioteca de ejercicios + seed de free-exercise-db | ✅ Hecha (mergeada en `main`) |
 | 4 | Constructor de rutinas | ✅ Hecha (mergeada en `main`) |
 | 5 | Duplicar rutina y plantillas | ✅ Hecha (mergeada en `main`) |
-| 6 | Ficha del alumno con historial de rutinas | ✅ Hecha (rama `etapa-6-historial`, PR pendiente) |
-| 7 | PDF | Pendiente |
+| 6 | Ficha del alumno con historial de rutinas | ✅ Hecha (mergeada en `main`) |
+| 7 | PDF | ✅ Hecha (rama `etapa-7-pdf`, PR pendiente) |
 | 8 | Configuración del entrenador | Pendiente |
 
 ## Flujo de trabajo

@@ -16,6 +16,9 @@ import { Badge } from "@/components/ui/badge";
 import { hoyISO } from "@/lib/fechas";
 import { cn } from "@/lib/utils";
 import { listarAlumnos } from "@/modulos/alumnos/consultas";
+import { obtenerConfiguracion } from "@/modulos/configuracion/consultas";
+import { BotonPdf } from "@/modulos/pdf/componentes/boton-pdf";
+import { armarDatosPdf } from "@/modulos/pdf/datos";
 import { AccionesRutina } from "@/modulos/rutinas/componentes/acciones-rutina";
 import { ConstructorRutina } from "@/modulos/rutinas/componentes/constructor/constructor-rutina";
 import { ProgresionesRutina } from "@/modulos/rutinas/componentes/progresiones-rutina";
@@ -30,7 +33,11 @@ export async function generateMetadata(props: PageProps<"/rutinas/[id]">): Promi
 
 export default async function PaginaRutina(props: PageProps<"/rutinas/[id]">) {
   const { id } = await props.params;
-  const [rutina, alumnos] = await Promise.all([obtenerRutina(id), listarAlumnos()]);
+  const [rutina, alumnos, configuracion] = await Promise.all([
+    obtenerRutina(id),
+    listarAlumnos(),
+    obtenerConfiguracion(),
+  ]);
   if (!rutina) notFound();
 
   const { alumno, origen } = rutina;
@@ -102,6 +109,12 @@ export default async function PaginaRutina(props: PageProps<"/rutinas/[id]">) {
             <AccionesRutina
               rutina={{ id: rutina.id, nombre: rutina.nombre, alumno_id: rutina.alumno_id }}
               alumnos={alumnos}
+              pdf={
+                <BotonPdf
+                  datos={armarDatosPdf(rutina, configuracion)}
+                  variante={alumno ? "boton" : "icono"}
+                />
+              }
             />
           </div>
         </header>

@@ -39,9 +39,12 @@ import type { AlumnoOpcion } from "./selector-alumno";
 export function AccionesRutina({
   rutina,
   alumnos,
+  pdf,
 }: {
   rutina: RutinaADuplicar;
   alumnos: AlumnoOpcion[];
+  /** Botón del PDF (lo arma la página, que tiene los datos). */
+  pdf: React.ReactNode;
 }) {
   const router = useRouter();
   const [pendiente, iniciarTransicion] = useTransition();
@@ -74,18 +77,17 @@ export function AccionesRutina({
           <Button className="flex-1 sm:flex-none" onClick={() => abrirDuplicar("usar")}>
             <CopyPlusIcon /> Usar plantilla
           </Button>
+          {pdf}
+        </>
+      ) : (
+        <>
+          {pdf}
           <Button variant="outline" asChild>
             <Link href={`/rutinas/${rutina.id}/editar`}>
               <PencilIcon /> Editar
             </Link>
           </Button>
         </>
-      ) : (
-        <Button variant="outline" asChild className="flex-1 sm:flex-none">
-          <Link href={`/rutinas/${rutina.id}/editar`}>
-            <PencilIcon /> Editar datos
-          </Link>
-        </Button>
       )}
 
       <DropdownMenu>
@@ -95,6 +97,13 @@ export function AccionesRutina({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-60">
+          {esPlantilla && (
+            <DropdownMenuItem asChild>
+              <Link href={`/rutinas/${rutina.id}/editar`}>
+                <PencilIcon /> Editar datos
+              </Link>
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onSelect={() => abrirDuplicar("duplicar")}>
             <CopyIcon /> {esPlantilla ? "Duplicar plantilla" : "Duplicar"}
           </DropdownMenuItem>
