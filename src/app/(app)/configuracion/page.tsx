@@ -1,20 +1,24 @@
-import { SettingsIcon } from "lucide-react";
 import type { Metadata } from "next";
 
 import { EncabezadoPagina } from "@/components/layout/encabezado-pagina";
-import { EstadoVacio } from "@/components/layout/estado-vacio";
+import { requerirUsuario } from "@/lib/auth";
+import { AjustesCuenta } from "@/modulos/configuracion/componentes/ajustes-cuenta";
+import { FormularioConfiguracion } from "@/modulos/configuracion/componentes/formulario-configuracion";
+import { obtenerConfiguracion } from "@/modulos/configuracion/consultas";
 
 export const metadata: Metadata = { title: "Configuración" };
 
-export default function PaginaConfiguracion() {
+export default async function PaginaConfiguracion() {
+  const [usuario, configuracion] = await Promise.all([requerirUsuario(), obtenerConfiguracion()]);
+
   return (
     <>
-      <EncabezadoPagina titulo="Configuración" />
-      <EstadoVacio
-        icono={SettingsIcon}
-        titulo="Próximamente"
-        descripcion="Acá vas a cargar tus datos y tu logo para el PDF."
+      <EncabezadoPagina
+        titulo="Configuración"
+        descripcion="Tus datos y tu logo para los PDF de las rutinas."
       />
+      <FormularioConfiguracion usuarioId={usuario.id} configuracion={configuracion} />
+      <AjustesCuenta email={usuario.email} />
     </>
   );
 }

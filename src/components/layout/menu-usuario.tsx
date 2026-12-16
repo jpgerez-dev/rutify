@@ -17,6 +17,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cerrarSesion } from "@/modulos/auth/acciones";
 
+export const OPCIONES_TEMA = [
+  { valor: "light", etiqueta: "Claro", icono: SunIcon },
+  { valor: "dark", etiqueta: "Oscuro", icono: MoonIcon },
+  { valor: "system", etiqueta: "Según el sistema", icono: MonitorIcon },
+] as const;
+
 export function MenuUsuario({ email }: { email: string | null }) {
   const { theme, setTheme } = useTheme();
   const [pendiente, iniciarTransicion] = useTransition();
@@ -39,15 +45,11 @@ export function MenuUsuario({ email }: { email: string | null }) {
         )}
         <DropdownMenuLabel>Tema</DropdownMenuLabel>
         <DropdownMenuRadioGroup value={theme ?? "system"} onValueChange={setTheme}>
-          <DropdownMenuRadioItem value="light">
-            <SunIcon /> Claro
-          </DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="dark">
-            <MoonIcon /> Oscuro
-          </DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="system">
-            <MonitorIcon /> Según el sistema
-          </DropdownMenuRadioItem>
+          {OPCIONES_TEMA.map(({ valor, etiqueta, icono: Icono }) => (
+            <DropdownMenuRadioItem key={valor} value={valor}>
+              <Icono /> {etiqueta}
+            </DropdownMenuRadioItem>
+          ))}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem

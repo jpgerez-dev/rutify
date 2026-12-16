@@ -1,7 +1,7 @@
 /**
  * Utilidades de imágenes que corren solo en el navegador (canvas).
- * react-pdf no soporta WebP y el PDF tiene que ser liviano: todas las fotos se
- * guardan como JPEG de hasta 600px de lado.
+ * react-pdf no soporta WebP y el PDF tiene que ser liviano: las imágenes se
+ * guardan como JPEG (o PNG, solo los logos con transparencia) de hasta 600px de lado.
  */
 
 const LADO_MAXIMO = 600;
@@ -9,8 +9,23 @@ const CALIDAD_JPEG = 0.8;
 
 export class ErrorImagen extends Error {}
 
-/** Redimensiona la foto (respetando la orientación EXIF) y la convierte a JPEG. */
-export async function prepararImagen(archivo: File): Promise<Blob> {
+function tieneTransparencia(contexto: CanvasRenderingContext2D, ancho: number, alto: number) {
+  const { data } = contexto.getImageData(0, 0, ancho, alto);
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i]! < 255) return true;
+  }
+  return false;
+}
+
+/**
+ * Redimensiona la imagen (respetando la orientación EXIF) y la convierte a JPEG.
+ * Con `conservarTransparencia` (logos), si tiene partes transparentes queda en PNG
+ * para que en el PDF no aparezca un recuadro blanco.
+ */
+export async function prepararImagen(
+  archivo: File,
+  { conservarTransparencia = false }: { conservarTransparencia?: boolean } = {},
+): Promise<Blob> {
   if (!archivo.type.startsWith("image/")) {
     throw new ErrorImagen("El archivo no es una imagen.");
   }
@@ -33,17 +48,22 @@ export async function prepararImagen(archivo: File): Promise<Blob> {
     const contexto = canvas.getContext("2d");
     if (!contexto) throw new ErrorImagen("Tu navegador no pudo procesar la imagen.");
 
-    // Fondo blanco: los PNG con transparencia quedarían negros en JPEG.
-    contexto.fillStyle = "#fff";
-    contexto.fillRect(0, 0, ancho, alto);
     contexto.imageSmoothingQuality = "high";
     contexto.drawImage(bitmap, 0, 0, ancho, alto);
+
+    const png = conservarTransparencia && tieneTransparencia(contexto, ancho, alto);
+    if (!png) {
+      // Fondo blanco por detrás: la transparencia quedaría negra en JPEG.
+      contexto.globalCompositeOperation = "destination-over";
+      contexto.fillStyle = "#fff";
+      contexto.fillRect(0, 0, ancho, alto);
+    }
 
     return await new Promise<Blob>((resolver, rechazar) =>
       canvas.toBlob(
         (blob) =>
           blob ? resolver(blob) : rechazar(new ErrorImagen("No pudimos convertir la imagen.")),
-        "image/jpeg",
+        png ? "image/png" : "image/jpeg",
         CALIDAD_JPEG,
       ),
     );
