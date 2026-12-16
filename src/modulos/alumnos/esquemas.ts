@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { esFechaISOValida, hoyISO } from "@/lib/fechas";
+import { MENSAJE_TELEFONO_INVALIDO, esTelefonoValido } from "@/lib/telefono";
 import { vacioANulo } from "@/lib/texto";
 import type { TablesInsert } from "@/types/database";
 
@@ -31,8 +32,8 @@ export const esquemaAlumno = z.object({
   nombre: textoObligatorio("nombre", 80),
   apellido: textoObligatorio("apellido", 80),
   telefono: textoOpcional(30).refine(
-    (v) => v === "" || /^\+?[\d\s()-]{6,}$/.test(v),
-    "Usá solo números, espacios, guiones o +.",
+    (v) => v === "" || esTelefonoValido(v),
+    MENSAJE_TELEFONO_INVALIDO,
   ),
   email: textoOpcional(254).refine(
     (v) => v === "" || z.email().safeParse(v).success,

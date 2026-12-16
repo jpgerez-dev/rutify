@@ -34,6 +34,7 @@ import {
   NIVELES_EJERCICIO,
   type Musculo,
 } from "@/lib/etiquetas";
+import { generarUUID } from "@/lib/imagenes-navegador";
 import { crearClienteNavegador } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -44,7 +45,6 @@ import {
   type DatosEjercicio,
   type ImagenesEjercicio,
 } from "../esquemas";
-import { generarUUID } from "../imagenes-navegador";
 import { BUCKET_EJERCICIOS, pathImagenPropia, type PosicionImagen } from "../utilidades";
 import { SelectorImagen, type EstadoImagen } from "./selector-imagen";
 

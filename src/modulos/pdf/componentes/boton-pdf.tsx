@@ -6,10 +6,12 @@ import {
   FileCheckIcon,
   FileTextIcon,
   Loader2Icon,
+  PaletteIcon,
   RefreshCwIcon,
   Share2Icon,
   TriangleAlertIcon,
 } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -80,6 +82,7 @@ export function BotonPdf({ datos, variante = "boton" }: { datos: DatosPdf; varia
   const [estado, setEstado] = useState<Estado>({ tipo: "generando", progreso: null });
   const generacion = useRef(0);
   const nombre = nombreArchivoPdf(datos);
+  const sinMarca = !datos.marca.nombre && !datos.marca.logo && datos.marca.contacto.length === 0;
 
   // La URL del PDF anterior se libera al reemplazarlo o al salir de la página.
   const urlActual = estado.tipo === "listo" ? estado.url : null;
@@ -192,6 +195,13 @@ export function BotonPdf({ datos, variante = "boton" }: { datos: DatosPdf; varia
                     </a>
                   </Button>
                 </div>
+                {sinMarca && (
+                  <Button variant="ghost" asChild>
+                    <Link href="/configuracion">
+                      <PaletteIcon /> Sumá tu logo y tus datos al PDF
+                    </Link>
+                  </Button>
+                )}
               </>
             )}
             {estado.tipo === "error" && (

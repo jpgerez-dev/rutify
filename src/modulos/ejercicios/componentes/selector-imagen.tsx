@@ -6,9 +6,9 @@ import { useRef, useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { ErrorImagen, prepararImagen } from "@/lib/imagenes-navegador";
 import { cn } from "@/lib/utils";
 
-import { ErrorImagen, prepararImagen } from "../imagenes-navegador";
 import { urlImagenEjercicio } from "../utilidades";
 
 /** Estado de una foto en el formulario. */

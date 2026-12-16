@@ -48,14 +48,15 @@ function periodo(rutina: RutinaCompleta): string | null {
   return partes.length > 0 ? partes.join(" · ") : null;
 }
 
-function contacto(config: Configuracion | null): string[] {
+type DatosContacto = Pick<Configuracion, "telefono" | "instagram" | "email">;
+
+/** Contacto del entrenador tal como sale en el PDF (también lo usa la vista previa de Ajustes). */
+export function contactoMarca(config: DatosContacto | null): string[] {
   if (!config) return [];
-  const instagram = config.instagram?.trim();
-  return [
-    config.telefono,
-    instagram && (instagram.startsWith("@") ? instagram : `@${instagram}`),
-    config.email,
-  ].filter((v): v is string => Boolean(v?.trim()));
+  const instagram = config.instagram?.trim().replace(/^@/, "");
+  return [config.telefono?.trim(), instagram && `@${instagram}`, config.email?.trim()].filter(
+    (v): v is string => Boolean(v),
+  );
 }
 
 export function armarDatosPdf(rutina: RutinaCompleta, config: Configuracion | null): DatosPdf {
@@ -86,7 +87,7 @@ export function armarDatosPdf(rutina: RutinaCompleta, config: Configuracion | nu
     progresiones: [...porSemana].map(([semana, descripciones]) => ({ semana, descripciones })),
     marca: {
       nombre: config?.nombre_entrenador?.trim() || null,
-      contacto: contacto(config),
+      contacto: contactoMarca(config),
       logo: config?.logo_path ? { bucket: "marca", path: config.logo_path } : null,
       textoPie: config?.texto_pie_pdf?.trim() || null,
     },

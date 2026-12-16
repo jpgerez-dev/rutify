@@ -1,3 +1,10 @@
+/** Formato aceptado en los formularios: números, espacios, guiones, paréntesis y +. */
+export function esTelefonoValido(telefono: string): boolean {
+  return /^\+?[\d\s()-]{6,}$/.test(telefono);
+}
+
+export const MENSAJE_TELEFONO_INVALIDO = "Usá solo números, espacios, guiones o +.";
+
 /**
  * Normaliza un teléfono argentino al formato internacional de WhatsApp
  * (549 + código de área sin 0 + número sin 15).

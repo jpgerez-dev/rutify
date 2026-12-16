@@ -87,6 +87,7 @@ scripts/                   # seed de ejercicios (free-exercise-db)
 - Las FK entre tablas propias son **compuestas** `(x_id, entrenador_id)` para que nunca se crucen datos de distintos entrenadores.
 - Las tablas nuevas NO se exponen solas a la Data API: cada migración debe hacer `grant ... to authenticated` (y `service_role` si un script la usa) y `revoke ... from anon`.
 - Funciones SQL: `security invoker` y `set search_path = ''`. Nunca `security definer` para "arreglar" un permiso.
+- `configuracion`: una fila por entrenador (PK `entrenador_id`). Se crea la primera vez que guarda: `upsert(..., { onConflict: "entrenador_id" })` sin mandar el id (lo pone el default). Es lo que arma el encabezado y el cierre del PDF.
 - `rutinas.alumno_id` null = plantilla (`es_plantilla` es una columna generada).
 - Fechas sin hora ("YYYY-MM-DD") con los helpers de `lib/fechas.ts` (UTC, sin corrimientos). "Hoy" siempre con `hoyISO()` (Argentina). El estado de una rutina (próxima, semana N de M, terminada) y el orden del historial del alumno salen de `modulos/rutinas/estado.ts`: la "actual" es la última que ya empezó.
 - `orden` en `rutina_dias` y `rutina_ejercicios` es único y `deferrable`: reordenar con `reordenar_dias` / `reordenar_ejercicios` (RPC).
@@ -96,9 +97,9 @@ scripts/                   # seed de ejercicios (free-exercise-db)
 ## Storage
 
 - Buckets públicos de lectura: `ejercicios` y `marca`. En la base se guarda el **path**, no la URL.
-- Paths: `dataset/<id_externo>/{0,1}.jpg` (seed), `<uid>/<ejercicio_id>/{inicio,fin}-<timestamp>.jpg` (propios), `<uid>/logo.<ext>`. Las fotos propias cambian de nombre en cada subida para que el CDN nunca sirva una versión vieja; la acción borra la anterior.
+- Paths: `dataset/<id_externo>/{0,1}.jpg` (seed), `<uid>/<ejercicio_id>/{inicio,fin}-<timestamp>.jpg` (propios), `<uid>/logo-<timestamp>.{jpg,png}` (bucket `marca`). Las fotos propias y el logo cambian de nombre en cada subida para que el CDN nunca sirva una versión vieja; la acción borra el anterior. Se suben desde el navegador y la acción solo acepta paths nuevos de la carpeta propia.
 - Escritura solo dentro de la carpeta `<uid>/` (políticas en `storage.objects`).
-- Imágenes siempre en **JPEG/PNG redimensionado (~600px)**: react-pdf no soporta WebP y el PDF tiene que ser liviano para WhatsApp. Las fotos propias se redimensionan en el navegador antes de subir.
+- Imágenes siempre en **JPEG/PNG redimensionado (~600px)**: react-pdf no soporta WebP y el PDF tiene que ser liviano para WhatsApp. Las fotos propias y el logo se redimensionan en el navegador antes de subir (`lib/imagenes-navegador.ts`); el logo queda en PNG solo si tiene transparencia.
 
 ## Decisiones
 
@@ -125,8 +126,8 @@ Ver `.env.example`. `NEXT_PUBLIC_*` llega al navegador; `SUPABASE_SECRET_KEY` so
 | 4 | Constructor de rutinas | ✅ Hecha (mergeada en `main`) |
 | 5 | Duplicar rutina y plantillas | ✅ Hecha (mergeada en `main`) |
 | 6 | Ficha del alumno con historial de rutinas | ✅ Hecha (mergeada en `main`) |
-| 7 | PDF | ✅ Hecha (rama `etapa-7-pdf`, PR pendiente) |
-| 8 | Configuración del entrenador | Pendiente |
+| 7 | PDF | ✅ Hecha (mergeada en `main`) |
+| 8 | Configuración del entrenador | ✅ Hecha (rama `etapa-8-configuracion`, PR pendiente) |
 
 ## Flujo de trabajo
 
