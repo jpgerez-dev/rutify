@@ -17,25 +17,11 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectSeparator,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 
 import { actualizarRutina, crearRutina } from "../acciones";
 import { VALORES_INICIALES_RUTINA, esquemaRutina, type DatosRutina } from "../esquemas";
-
-/** Valor del Select para "sin alumno" (Radix no admite value=""). */
-const PLANTILLA = "plantilla";
-
-export type AlumnoOpcion = { id: string; nombre: string; apellido: string; activo: boolean };
+import { SelectorAlumno, type AlumnoOpcion } from "./selector-alumno";
 
 type Props = {
   alumnos: AlumnoOpcion[];
@@ -53,9 +39,6 @@ export function FormularioRutina({ modo, rutinaId, alumnos, valoresIniciales }: 
   });
   const { errors } = form.formState;
   const alumnoId = useWatch({ control: form.control, name: "alumno_id" });
-
-  const activos = alumnos.filter((a) => a.activo);
-  const inactivos = alumnos.filter((a) => !a.activo);
 
   const onSubmit = form.handleSubmit((datos) => {
     iniciarTransicion(async () => {
@@ -102,43 +85,14 @@ export function FormularioRutina({ modo, rutinaId, alumnos, valoresIniciales }: 
               control={form.control}
               name="alumno_id"
               render={({ field }) => (
-                <Select
-                  value={field.value || PLANTILLA}
-                  onValueChange={(v) => field.onChange(v === PLANTILLA ? "" : v)}
-                >
-                  <SelectTrigger id="alumno_id" className="w-full" aria-invalid={Boolean(errors.alumno_id)}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={PLANTILLA}>Ninguno: guardar como plantilla</SelectItem>
-                    {activos.length > 0 && (
-                      <>
-                        <SelectSeparator />
-                        <SelectGroup>
-                          <SelectLabel>Alumnos activos</SelectLabel>
-                          {activos.map((a) => (
-                            <SelectItem key={a.id} value={a.id}>
-                              {a.nombre} {a.apellido}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </>
-                    )}
-                    {inactivos.length > 0 && (
-                      <>
-                        <SelectSeparator />
-                        <SelectGroup>
-                          <SelectLabel>Inactivos</SelectLabel>
-                          {inactivos.map((a) => (
-                            <SelectItem key={a.id} value={a.id}>
-                              {a.nombre} {a.apellido}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </>
-                    )}
-                  </SelectContent>
-                </Select>
+                <SelectorAlumno
+                  id="alumno_id"
+                  valor={field.value}
+                  onCambiar={field.onChange}
+                  alumnos={alumnos}
+                  etiquetaPlantilla="Ninguno: guardar como plantilla"
+                  invalido={Boolean(errors.alumno_id)}
+                />
               )}
             />
             <FieldDescription>

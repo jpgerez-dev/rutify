@@ -16,11 +16,13 @@ import {
   aFilaParametros,
   aFilaRutina,
   esquemaDia,
+  esquemaDuplicar,
   esquemaId,
   esquemaParametros,
   esquemaProgresion,
   esquemaRutina,
   type DatosDia,
+  type DatosDuplicar,
   type DatosParametros,
   type DatosProgresion,
   type DatosRutina,
@@ -132,6 +134,39 @@ export async function eliminarRutina(id: string): Promise<ResultadoAccion> {
 
   revalidarRutina(data[0]?.alumno_id);
   return exito();
+}
+
+/**
+ * Copia la rutina entera (días, ejercicios con sus parámetros y progresión) para
+ * un alumno o como plantilla. La copia recuerda de cuál salió (origen_id).
+ */
+export async function duplicarRutina(
+  rutinaId: string,
+  datos: DatosDuplicar,
+): Promise<ResultadoAccion<{ id: string }>> {
+  await requerirUsuario();
+  if (!idsValidos(rutinaId)) return fallo("Rutina inválida.");
+  const validacion = esquemaDuplicar.safeParse(datos);
+  if (!validacion.success) return falloValidacion(validacion.error);
+  const { nombre, alumno_id, fecha_inicio } = validacion.data;
+
+  const supabase = await crearClienteServidor();
+  const { data: id, error } = await supabase.rpc("duplicar_rutina", {
+    p_rutina_id: rutinaId,
+    p_nombre: nombre,
+    // undefined = el default de la función (null): plantilla / sin fecha.
+    p_alumno_id: alumno_id || undefined,
+    p_fecha_inicio: (alumno_id && fecha_inicio) || undefined,
+  });
+
+  if (error) {
+    if (error.code === "P0002") return fallo(RUTINA_NO_ENCONTRADA);
+    if (error.code === "23503") return fallo("No encontramos al alumno. Puede que se haya borrado.");
+    return fallo(mensajeErrorBD(error));
+  }
+
+  revalidarRutina(alumno_id);
+  return exito({ id });
 }
 
 // -----------------------------------------------------------------------------

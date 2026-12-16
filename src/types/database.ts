@@ -31,6 +31,7 @@ export type Database = {
           telefono: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           activo?: boolean
           apellido: string
@@ -77,6 +78,7 @@ export type Database = {
           texto_pie_pdf: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email?: string | null
@@ -124,6 +126,7 @@ export type Database = {
           nombre_es: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           archivado?: boolean
           categoria?: string | null
@@ -181,6 +184,7 @@ export type Database = {
           rutina_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           entrenador_id?: string
@@ -228,6 +232,7 @@ export type Database = {
           tecnica: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           carga?: string | null
           created_at?: string
@@ -288,6 +293,7 @@ export type Database = {
           semana: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           descripcion: string
@@ -333,11 +339,12 @@ export type Database = {
           semanas: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           alumno_id?: string | null
           created_at?: string
           entrenador_id?: string
-          es_plantilla?: boolean | null
+          es_plantilla?: never
           fecha_inicio?: string | null
           id?: string
           nombre: string
@@ -351,7 +358,7 @@ export type Database = {
           alumno_id?: string | null
           created_at?: string
           entrenador_id?: string
-          es_plantilla?: boolean | null
+          es_plantilla?: never
           fecha_inicio?: string | null
           id?: string
           nombre?: string
@@ -370,11 +377,11 @@ export type Database = {
             referencedColumns: ["id", "entrenador_id"]
           },
           {
-            foreignKeyName: "rutinas_origen_id_fkey"
-            columns: ["origen_id"]
+            foreignKeyName: "rutinas_origen_fkey"
+            columns: ["origen_id", "entrenador_id"]
             isOneToOne: false
             referencedRelation: "rutinas"
-            referencedColumns: ["id"]
+            referencedColumns: ["id", "entrenador_id"]
           },
         ]
       }
@@ -384,7 +391,12 @@ export type Database = {
     }
     Functions: {
       duplicar_rutina: {
-        Args: { p_alumno_id?: string; p_nombre?: string; p_rutina_id: string }
+        Args: {
+          p_alumno_id?: string
+          p_fecha_inicio?: string
+          p_nombre?: string
+          p_rutina_id: string
+        }
         Returns: string
       }
       reordenar_dias: {
