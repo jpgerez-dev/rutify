@@ -13,6 +13,8 @@ import { usePathname } from "next/navigation";
 
 import { cn } from "@/lib/utils";
 
+import { useDeslizarEntreSecciones } from "./deslizar-secciones";
+
 type ItemNavegacion = {
   href: string;
   etiqueta: string;
@@ -27,13 +29,16 @@ export const ITEMS_NAVEGACION: ItemNavegacion[] = [
   { href: "/configuracion", etiqueta: "Ajustes", icono: SettingsIcon },
 ];
 
+const SECCIONES = ITEMS_NAVEGACION.map((item) => item.href);
+
 function estaActivo(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/** Barra inferior fija, solo en mobile. */
+/** Barra inferior fija, solo en mobile. También se pasa de sección deslizando el dedo. */
 export function NavegacionInferior() {
   const pathname = usePathname();
+  useDeslizarEntreSecciones(SECCIONES);
 
   return (
     <nav
