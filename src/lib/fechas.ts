@@ -41,3 +41,19 @@ export function calcularEdad(fechaNacimiento: string | null | undefined): number
   if (hm < m || (hm === m && hd < d)) edad--;
   return edad >= 0 ? edad : null;
 }
+
+/** "YYYY-MM-DD" → milisegundos UTC de ese día (las fechas sin hora se manejan en UTC). */
+function msUTC(fecha: string): number {
+  const [a, m, d] = fecha.split("-").map(Number) as [number, number, number];
+  return Date.UTC(a, m - 1, d);
+}
+
+/** Suma (o resta) días a una fecha "YYYY-MM-DD". */
+export function sumarDias(fecha: string, dias: number): string {
+  return new Date(msUTC(fecha) + dias * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** Días desde `desde` hasta `hasta` (ambas "YYYY-MM-DD"); negativo si `hasta` es anterior. */
+export function diasEntre(desde: string, hasta: string): number {
+  return Math.round((msUTC(hasta) - msUTC(desde)) / 86_400_000);
+}

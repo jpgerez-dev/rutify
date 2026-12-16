@@ -59,8 +59,9 @@ function valoresIniciales(
   modo: ModoDuplicar,
   rutina: RutinaADuplicar,
   alumnoInicial: string | undefined,
+  fechaInicial: string | undefined,
 ): DatosDuplicar {
-  const fecha_inicio = hoyISO();
+  const fecha_inicio = fechaInicial ?? hoyISO();
   switch (modo) {
     case "usar":
       return { nombre: rutina.nombre, alumno_id: alumnoInicial ?? "", fecha_inicio };
@@ -76,19 +77,21 @@ function FormularioDuplicar({
   rutina,
   alumnos,
   alumnoInicial,
+  fechaInicial,
   onCancelar,
 }: {
   modo: ModoDuplicar;
   rutina: RutinaADuplicar;
   alumnos: AlumnoOpcion[];
   alumnoInicial?: string;
+  fechaInicial?: string;
   onCancelar: () => void;
 }) {
   const router = useRouter();
   const [pendiente, iniciarTransicion] = useTransition();
   const form = useForm<DatosDuplicar>({
     resolver: zodResolver(esquemaDuplicar),
-    defaultValues: valoresIniciales(modo, rutina, alumnoInicial),
+    defaultValues: valoresIniciales(modo, rutina, alumnoInicial, fechaInicial),
   });
   const { errors } = form.formState;
   const alumnoId = useWatch({ control: form.control, name: "alumno_id" });
@@ -204,6 +207,8 @@ export function DialogoDuplicar({
   rutina,
   alumnos,
   alumnoInicial,
+  fechaInicial,
+  titulo,
   abierto,
   onCambiarAbierto,
 }: {
@@ -211,6 +216,10 @@ export function DialogoDuplicar({
   rutina: RutinaADuplicar | null;
   alumnos: AlumnoOpcion[];
   alumnoInicial?: string;
+  /** Fecha de inicio sugerida (por defecto, hoy). */
+  fechaInicial?: string;
+  /** Para cambiar el título por defecto del modo. */
+  titulo?: string;
   abierto: boolean;
   onCambiarAbierto: (abierto: boolean) => void;
 }) {
@@ -219,7 +228,7 @@ export function DialogoDuplicar({
     <Dialog open={abierto && rutina !== null} onOpenChange={onCambiarAbierto}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{textos.titulo}</DialogTitle>
+          <DialogTitle>{titulo ?? textos.titulo}</DialogTitle>
           <DialogDescription>
             {rutina && modo === "usar" ? <>«{rutina.nombre}». </> : null}
             {textos.descripcion}
@@ -232,6 +241,7 @@ export function DialogoDuplicar({
             rutina={rutina}
             alumnos={alumnos}
             alumnoInicial={alumnoInicial}
+            fechaInicial={fechaInicial}
             onCancelar={() => onCambiarAbierto(false)}
           />
         )}
