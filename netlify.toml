@@ -1,0 +1,10 @@
+# Deploy en Netlify. Next.js se detecta solo (adaptador OpenNext). No fijar la versión
+# del adaptador: Netlify lo actualiza en cada build. Las variables NEXT_PUBLIC_* se
+# cargan en la UI de Netlify (nunca la secret key de Supabase). Ver CLAUDE.md.
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  # Next 16 pide Node >= 20.9; fijo la misma versión que en desarrollo.
+  NODE_VERSION = "22"
