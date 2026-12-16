@@ -40,15 +40,3 @@ export const obtenerAlumno = cache(async (id: string): Promise<Tables<"alumnos">
   if (error) throw new Error(`No se pudo cargar el alumno: ${error.message}`);
   return data;
 });
-
-export async function contarRutinasDeAlumno(id: string): Promise<number> {
-  await requerirUsuario();
-  const supabase = await crearClienteServidor();
-  const { count, error } = await supabase
-    .from("rutinas")
-    .select("id", { count: "exact", head: true })
-    .eq("alumno_id", id);
-
-  if (error) throw new Error(`No se pudieron contar las rutinas: ${error.message}`);
-  return count ?? 0;
-}

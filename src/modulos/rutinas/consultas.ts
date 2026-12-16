@@ -32,6 +32,31 @@ export async function listarRutinas(): Promise<RutinaResumen[]> {
   return data.map(({ dias, ...rutina }) => ({ ...rutina, cantidadDias: dias[0]?.count ?? 0 }));
 }
 
+export type RutinaDeAlumno = {
+  id: string;
+  nombre: string;
+  fecha_inicio: string | null;
+  semanas: number | null;
+  created_at: string;
+  cantidadDias: number;
+};
+
+/** Todas las rutinas de un alumno, para su ficha (el orden del historial se arma con ordenarHistorial). */
+export async function listarRutinasDeAlumno(alumnoId: string): Promise<RutinaDeAlumno[]> {
+  if (!esquemaId.safeParse(alumnoId).success) return [];
+  await requerirUsuario();
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase
+    .from("rutinas")
+    .select("id, nombre, fecha_inicio, semanas, created_at, dias:rutina_dias(count)")
+    .eq("alumno_id", alumnoId)
+    .order("fecha_inicio", { ascending: false, nullsFirst: false })
+    .order("created_at", { ascending: false });
+
+  if (error) throw new Error(`No se pudieron cargar las rutinas del alumno: ${error.message}`);
+  return data.map(({ dias, ...rutina }) => ({ ...rutina, cantidadDias: dias[0]?.count ?? 0 }));
+}
+
 export type EjercicioDeDia = Parametros & {
   id: string;
   orden: number;

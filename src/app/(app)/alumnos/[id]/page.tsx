@@ -1,26 +1,20 @@
-import {
-  ClipboardListIcon,
-  MailIcon,
-  MessageCircleIcon,
-  PhoneIcon,
-  PlusIcon,
-  TriangleAlertIcon,
-} from "lucide-react";
+import { MailIcon, MessageCircleIcon, PhoneIcon, TriangleAlertIcon } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { DatoFicha as Dato, SeccionFicha as Seccion, SIN_DATO } from "@/components/layout/ficha";
 import { VolverA } from "@/components/layout/volver-a";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { calcularEdad, formatearFecha } from "@/lib/fechas";
+import { calcularEdad, formatearFecha, hoyISO } from "@/lib/fechas";
 import { enlaceLlamada, enlaceWhatsApp } from "@/lib/telefono";
 import { iniciales } from "@/lib/texto";
 import { cn } from "@/lib/utils";
 import { AccionesAlumno } from "@/modulos/alumnos/componentes/acciones-alumno";
-import { contarRutinasDeAlumno, obtenerAlumno } from "@/modulos/alumnos/consultas";
+import { listarAlumnos, obtenerAlumno } from "@/modulos/alumnos/consultas";
 import { etiquetaNivel } from "@/modulos/alumnos/esquemas";
+import { HistorialRutinas } from "@/modulos/rutinas/componentes/historial-rutinas";
+import { listarRutinasDeAlumno } from "@/modulos/rutinas/consultas";
 
 export async function generateMetadata(props: PageProps<"/alumnos/[id]">): Promise<Metadata> {
   const { id } = await props.params;
@@ -30,10 +24,14 @@ export async function generateMetadata(props: PageProps<"/alumnos/[id]">): Promi
 
 export default async function PaginaAlumno(props: PageProps<"/alumnos/[id]">) {
   const { id } = await props.params;
-  const alumno = await obtenerAlumno(id);
+  const [alumno, rutinas, alumnos] = await Promise.all([
+    obtenerAlumno(id),
+    listarRutinasDeAlumno(id),
+    listarAlumnos(),
+  ]);
   if (!alumno) notFound();
 
-  const cantidadRutinas = await contarRutinasDeAlumno(id);
+  const cantidadRutinas = rutinas.length;
   const nombreCompleto = `${alumno.nombre} ${alumno.apellido}`;
   const nivel = etiquetaNivel(alumno.nivel);
   const edad = calcularEdad(alumno.fecha_nacimiento);
@@ -98,33 +96,11 @@ export default async function PaginaAlumno(props: PageProps<"/alumnos/[id]">) {
         </div>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <Seccion titulo="Rutinas" className="md:col-span-2">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-muted-foreground">
-              {cantidadRutinas === 0
-                ? "Todavía no tiene rutinas."
-                : cantidadRutinas === 1
-                  ? "Tiene 1 rutina."
-                  : `Tiene ${cantidadRutinas} rutinas.`}
-            </p>
-            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
-              {cantidadRutinas > 0 && (
-                <Button asChild variant="outline">
-                  <Link href={`/rutinas?q=${encodeURIComponent(nombreCompleto)}`}>
-                    <ClipboardListIcon /> Ver rutinas
-                  </Link>
-                </Button>
-              )}
-              <Button asChild className={cn(cantidadRutinas === 0 && "col-span-2")}>
-                <Link href={`/rutinas/nueva?alumno=${alumno.id}`}>
-                  <PlusIcon /> Armar rutina
-                </Link>
-              </Button>
-            </div>
-          </div>
-        </Seccion>
+      <div className="mb-8">
+        <HistorialRutinas alumnoId={alumno.id} rutinas={rutinas} alumnos={alumnos} hoy={hoyISO()} />
+      </div>
 
+      <div className="grid gap-4 md:grid-cols-2">
         <Seccion titulo="Datos">
           <dl>
             <Dato etiqueta="Teléfono">{alumno.telefono ?? SIN_DATO}</Dato>

@@ -1,16 +1,26 @@
-import { CalendarIcon, CopyIcon, GitForkIcon, RepeatIcon, TargetIcon, UserIcon } from "lucide-react";
+import {
+  CalendarClockIcon,
+  CalendarIcon,
+  CopyIcon,
+  GitForkIcon,
+  RepeatIcon,
+  TargetIcon,
+  UserIcon,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { VolverA } from "@/components/layout/volver-a";
 import { Badge } from "@/components/ui/badge";
-import { formatearFecha } from "@/lib/fechas";
+import { hoyISO } from "@/lib/fechas";
+import { cn } from "@/lib/utils";
 import { listarAlumnos } from "@/modulos/alumnos/consultas";
 import { AccionesRutina } from "@/modulos/rutinas/componentes/acciones-rutina";
 import { ConstructorRutina } from "@/modulos/rutinas/componentes/constructor/constructor-rutina";
 import { ProgresionesRutina } from "@/modulos/rutinas/componentes/progresiones-rutina";
 import { obtenerRutina } from "@/modulos/rutinas/consultas";
+import { estadoRutina, textoEstado, textoRango } from "@/modulos/rutinas/estado";
 
 export async function generateMetadata(props: PageProps<"/rutinas/[id]">): Promise<Metadata> {
   const { id } = await props.params;
@@ -24,6 +34,8 @@ export default async function PaginaRutina(props: PageProps<"/rutinas/[id]">) {
   if (!rutina) notFound();
 
   const { alumno, origen } = rutina;
+  const rango = textoRango(rutina);
+  const estado = estadoRutina(rutina, hoyISO());
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-8">
@@ -49,13 +61,23 @@ export default async function PaginaRutina(props: PageProps<"/rutinas/[id]">) {
                   </Badge>
                 )}
               </li>
-              {rutina.fecha_inicio && (
+              {rango && (
                 <li className="inline-flex items-center gap-1.5">
                   <CalendarIcon className="size-4" aria-hidden />
-                  Desde el {formatearFecha(rutina.fecha_inicio)}
+                  {rango}
                 </li>
               )}
-              {rutina.semanas && (
+              {rango ? (
+                <li
+                  className={cn(
+                    "inline-flex items-center gap-1.5 font-medium",
+                    estado.tipo === "terminada" ? "text-amber-700 dark:text-amber-400" : "text-foreground",
+                  )}
+                >
+                  <CalendarClockIcon className="size-4" aria-hidden />
+                  {textoEstado(estado)}
+                </li>
+              ) : rutina.semanas && (
                 <li className="inline-flex items-center gap-1.5">
                   <RepeatIcon className="size-4" aria-hidden />
                   {rutina.semanas === 1 ? "1 semana" : `${rutina.semanas} semanas`}
