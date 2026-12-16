@@ -104,13 +104,22 @@ scripts/                   # seed de ejercicios (free-exercise-db)
 ## Decisiones
 
 - `cacheComponents` desactivado: todo depende de la sesión y Cache Components exige runtime Node (complica Cloudflare Workers).
-- Nada exclusivo de Vercel: `images.unoptimized`, sin ISR ni Edge Config. El deploy será en Cloudflare (`@opennextjs/cloudflare`) o Netlify.
+- Nada exclusivo de Vercel (su plan gratis no permite uso comercial): `images.unoptimized`, sin ISR ni Edge Config. Deploy en Netlify (ver "Deploy"). Se descartó Cloudflare porque `proxy.ts` (Node) es experimental en `@opennextjs/cloudflare` y el plan gratis corta a 10 ms de CPU por request.
 - PDF en el cliente: portable a cualquier hosting y permite compartir con la Web Share API (WhatsApp). `modulos/pdf/`: `datos.ts` arma los datos en el servidor (sin URLs), `generar.tsx` se carga con `import()` recién al tocar el botón (react-pdf pesa), baja las imágenes de Storage y las achica a 360 px (JPEG 0,78) en un canvas antes de pasarlas al documento. Compartir va en dos toques (generar → "Compartir"): iOS exige que `navigator.share` salga directo de un gesto.
 - react-pdf (`documento.tsx`): fuente Helvetica (estándar, no se embebe). Un `lineHeight` sin unidad se convierte a puntos con el `fontSize` del mismo estilo y se hereda así; en `<Page>` hace que no se dibujen los elementos `fixed` (el pie), por eso va en una `View` contenedora. `minPresenceAhead` no sirve en el primer hijo: para que un título no quede solo al pie de la página se agrupa con su primer elemento en un `View wrap={false}`.
 - Biblioteca de ejercicios (~890) filtrada en el cliente: búsqueda instantánea sin tildes (`modulos/ejercicios/filtros.ts`, reutilizable en el constructor). PostgREST corta en 1000 filas: las lecturas de tablas grandes se paginan con `.range()`.
 - Ejercicios: cada entrenador tiene su copia de la biblioteca (filas con `id_externo`); las imágenes del dataset se comparten. Los nombres se tradujeron a mano (`scripts/datos/nombres-es.json`); las instrucciones del dataset quedan en inglés y el entrenador las escribe en español al editar (`instrucciones_es`). Los del dataset no se eliminan, se archivan (si no, volverían con el seed). Claves de músculos/equipo/categoría en inglés en la base, etiquetas en `src/lib/etiquetas.ts`.
 - Constructor de rutinas con guardado por operación (sin botón "Guardar" global). Cada cambio es una `Operacion` (`componentes/constructor/contexto.ts`) que se aplica al instante con `useOptimistic` y después llama a su acción. Los ejercicios recién agregados tienen un id provisorio (no se editan ni arrastran hasta que responde el servidor). Reordenar: @dnd-kit con handle (`touch-none`) y teclado.
 - El selector de ejercicios del constructor pide la biblioteca a `/api/ejercicios` (una vez, se renueva pasado un minuto) en vez de mandarla en el RSC de la página: si no, viajaría en cada refresco tras cada operación.
+
+## Deploy
+
+- **Netlify**, plan gratis, conectado al repo de GitHub: cada merge a `main` se publica solo. Los PR generan un *Deploy Preview* (gratis) para probar en el celular antes de mergear; usa la misma base, o sea datos reales.
+- `netlify.toml`: build y Node 22. El adaptador de Next (OpenNext) no se fija: Netlify lo actualiza en cada build. `proxy.ts` corre como Edge Function (sin `fs` ni addons nativos).
+- Variables en la UI de Netlify: solo `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (se incrustan en el build: si cambian, hay que redeployar). La secret key **nunca** va a Netlify.
+- Una sola base de Supabase (`Rutify`, sa-east-1) para desarrollo y producción: las migraciones se aplican directo sobre datos reales. Las pruebas E2E usan usuarios temporales (RLS los aísla) y se borran al final.
+- Supabase Auth: registro deshabilitado (verificar con `GET <url>/auth/v1/settings` → `disable_signup: true`) y "Site URL" = la URL de Netlify.
+- Plan gratis de Netlify: 300 créditos/mes; cada deploy de producción gasta 15 (~20 por mes). Las funciones corren en Ohio (elegir São Paulo requiere plan Pro): si se siente lento, es lo primero a mirar.
 
 ## Variables de entorno
 
@@ -127,7 +136,8 @@ Ver `.env.example`. `NEXT_PUBLIC_*` llega al navegador; `SUPABASE_SECRET_KEY` so
 | 5 | Duplicar rutina y plantillas | ✅ Hecha (mergeada en `main`) |
 | 6 | Ficha del alumno con historial de rutinas | ✅ Hecha (mergeada en `main`) |
 | 7 | PDF | ✅ Hecha (mergeada en `main`) |
-| 8 | Configuración del entrenador | ✅ Hecha (rama `etapa-8-configuracion`, PR pendiente) |
+| 8 | Configuración del entrenador | ✅ Hecha (mergeada en `main`) |
+| 9 | Deploy en Netlify | En curso (rama `etapa-9-deploy`) |
 
 ## Flujo de trabajo
 
