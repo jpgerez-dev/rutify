@@ -105,6 +105,8 @@ export type Database = {
       }
       ejercicios: {
         Row: {
+          alias: string[]
+          alias_base: string[]
           archivado: boolean
           categoria: string | null
           created_at: string
@@ -128,6 +130,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          alias?: string[]
+          alias_base?: string[]
           archivado?: boolean
           categoria?: string | null
           created_at?: string
@@ -150,6 +154,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          alias?: string[]
+          alias_base?: string[]
           archivado?: boolean
           categoria?: string | null
           created_at?: string

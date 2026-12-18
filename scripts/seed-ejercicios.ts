@@ -11,6 +11,12 @@
  * 3. Inserta los ejercicios que le falten al entrenador (nunca pisa los que ya
  *    tiene: favoritos, archivados y ediciones se respetan) y completa el nombre
  *    en español donde esté vacío.
+ * 4. Sincroniza `alias_base` (otros nombres de la biblioteca, de alias-es.json):
+ *    esa columna es del seed. Los alias que carga el entrenador (`alias`) no se tocan.
+ * 5. Aplica nombres-es-correcciones.json: cambia un nombre en español solo si
+ *    todavía tiene el valor viejo (si el entrenador lo renombró, queda el suyo).
+ *
+ * Correrlo de nuevo no duplica nada ni pisa lo que editó el entrenador.
  *
  * Usa la secret key (ignora RLS): es solo para correr en local, nunca en la app.
  */
@@ -21,7 +27,7 @@ import { parseArgs } from "node:util";
 import { createClient } from "@supabase/supabase-js";
 import sharp from "sharp";
 
-import type { Database, TablesInsert } from "../src/types/database";
+import type { Database, TablesInsert, TablesUpdate } from "../src/types/database";
 
 const URL_DATASET = "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main";
 const BUCKET = "ejercicios";
@@ -42,6 +48,17 @@ type EjercicioDataset = {
   category: string;
   images: string[];
 };
+
+/** Datos del seed que no vienen del dataset (scripts/datos). */
+type DatosLocales = {
+  nombresEs: Record<string, string>;
+  /** id_externo → otros nombres de la biblioteca (columna alias_base). */
+  aliasBase: Record<string, string[]>;
+  correcciones: Record<string, { antes: string; despues: string }>;
+};
+
+/** Lo que el seed necesita saber de los ejercicios que el entrenador ya tiene. */
+type Existente = { nombre_es: string | null; alias_base: string[] };
 
 // -----------------------------------------------------------------------------
 // Configuración
@@ -101,6 +118,41 @@ async function descargar(url: string, intentos = 3): Promise<Response> {
       await new Promise((r) => setTimeout(r, 1000 * intento));
     }
   }
+}
+
+function leerDatos(archivo: string): unknown {
+  return JSON.parse(readFileSync(join(process.cwd(), "scripts", "datos", archivo), "utf8"));
+}
+
+function esListaDeTextos(valor: unknown): valor is string[] {
+  return Array.isArray(valor) && valor.every((v) => typeof v === "string" && v.trim() !== "");
+}
+
+/** Carga y valida los JSON de scripts/datos (un error de tipeo corta antes de escribir). */
+function cargarDatosLocales(ejercicios: EjercicioDataset[]): DatosLocales {
+  const nombresEs = leerDatos("nombres-es.json") as Record<string, string>;
+  const ids = new Set(ejercicios.map((e) => e.id));
+
+  const aliasBase: Record<string, string[]> = {};
+  for (const [id, lista] of Object.entries(leerDatos("alias-es.json") as Record<string, unknown>)) {
+    if (!esListaDeTextos(lista)) throw new Error(`alias-es.json: ${id} tiene que ser una lista de textos.`);
+    if (!ids.has(id)) console.warn(`Aviso: alias-es.json menciona ${id}, que no está en el dataset.`);
+    aliasBase[id] = lista;
+  }
+
+  const correcciones = leerDatos("nombres-es-correcciones.json") as DatosLocales["correcciones"];
+  for (const [id, { antes, despues }] of Object.entries(correcciones)) {
+    if (!antes || !despues) throw new Error(`nombres-es-correcciones.json: a ${id} le falta antes o después.`);
+    if (nombresEs[id] !== despues) {
+      throw new Error(`nombres-es-correcciones.json: ${id} tiene que coincidir con nombres-es.json.`);
+    }
+  }
+
+  return { nombresEs, aliasBase, correcciones };
+}
+
+function mismaLista(a: string[], b: string[]) {
+  return a.length === b.length && a.every((valor, i) => valor === b[i]);
 }
 
 async function buscarEntrenador(email: string): Promise<string> {
@@ -175,29 +227,49 @@ async function subirImagenes(ejercicios: EjercicioDataset[]) {
 // -----------------------------------------------------------------------------
 // Filas
 // -----------------------------------------------------------------------------
-async function idsExternosExistentes(entrenadorId: string) {
-  const existentes = new Map<string, string | null>();
+async function ejerciciosExistentes(entrenadorId: string) {
+  const existentes = new Map<string, Existente>();
   for (let desde = 0; ; desde += 1000) {
     const { data, error } = await supabase
       .from("ejercicios")
-      .select("id_externo, nombre_es")
+      .select("id_externo, nombre_es, alias_base")
       .eq("entrenador_id", entrenadorId)
       .not("id_externo", "is", null)
       .order("id_externo")
       .range(desde, desde + 999);
     if (error) throw new Error(`No se pudieron leer los ejercicios: ${error.message}`);
-    for (const fila of data) existentes.set(fila.id_externo!, fila.nombre_es);
+    for (const fila of data) {
+      existentes.set(fila.id_externo!, { nombre_es: fila.nombre_es, alias_base: fila.alias_base });
+    }
     if (data.length < 1000) break;
   }
   return existentes;
 }
 
-async function insertarFilas(
+/**
+ * Cambia un ejercicio del seed (por id_externo). Con `siNombreEs`, solo si el
+ * nombre en español todavía es ese: si el entrenador lo cambió, no se pisa.
+ */
+async function actualizarPorIdExterno(
   entrenadorId: string,
-  ejercicios: EjercicioDataset[],
-  nombresEs: Record<string, string>,
+  idExterno: string,
+  cambios: TablesUpdate<"ejercicios">,
+  siNombreEs?: string | null,
 ) {
-  const existentes = await idsExternosExistentes(entrenadorId);
+  let consulta = supabase
+    .from("ejercicios")
+    .update(cambios)
+    .eq("entrenador_id", entrenadorId)
+    .eq("id_externo", idExterno);
+  if (siNombreEs === null) consulta = consulta.is("nombre_es", null);
+  else if (siNombreEs !== undefined) consulta = consulta.eq("nombre_es", siNombreEs);
+  const { error } = await consulta;
+  if (error) throw new Error(`No se pudo actualizar ${idExterno}: ${error.message}`);
+}
+
+async function insertarFilas(entrenadorId: string, ejercicios: EjercicioDataset[], datos: DatosLocales) {
+  const { nombresEs, aliasBase, correcciones } = datos;
+  const existentes = await ejerciciosExistentes(entrenadorId);
 
   // Todas las columnas en todas las filas: en un insert múltiple, las que
   // faltan en alguna fila llegan como NULL en vez de tomar el default.
@@ -208,6 +280,8 @@ async function insertarFilas(
       id_externo: e.id,
       nombre: e.name,
       nombre_es: nombresEs[e.id] ?? null,
+      alias: [],
+      alias_base: aliasBase[e.id] ?? [],
       musculos_primarios: e.primaryMuscles,
       musculos_secundarios: e.secondaryMuscles,
       equipamiento: e.equipment,
@@ -233,22 +307,34 @@ async function insertarFilas(
     if (error) throw new Error(`No se pudieron insertar ejercicios: ${error.message}`);
   }
 
-  // Ejercicios cargados antes de tener la traducción: completar el nombre.
-  const sinNombre = ejercicios.filter(
-    (e) => existentes.has(e.id) && existentes.get(e.id) === null && nombresEs[e.id],
-  );
-  await enParalelo(sinNombre, CONCURRENCIA, async (e) => {
-    const { error } = await supabase
-      .from("ejercicios")
-      .update({ nombre_es: nombresEs[e.id]! })
-      .eq("entrenador_id", entrenadorId)
-      .eq("id_externo", e.id)
-      .is("nombre_es", null);
-    if (error) throw new Error(`No se pudo actualizar ${e.id}: ${error.message}`);
+  const yaEstaban = ejercicios.flatMap((e) => {
+    const existente = existentes.get(e.id);
+    return existente ? [{ id: e.id, ...existente }] : [];
   });
 
+  // Ejercicios cargados antes de tener la traducción: completar el nombre.
+  const sinNombre = yaEstaban.filter((e) => e.nombre_es === null && nombresEs[e.id]);
+  await enParalelo(sinNombre, CONCURRENCIA, (e) =>
+    actualizarPorIdExterno(entrenadorId, e.id, { nombre_es: nombresEs[e.id]! }, null),
+  );
+
+  // Traducciones corregidas: solo donde sigue el nombre viejo.
+  const aCorregir = yaEstaban.filter((e) => e.nombre_es === correcciones[e.id]?.antes);
+  await enParalelo(aCorregir, CONCURRENCIA, (e) => {
+    const { antes, despues } = correcciones[e.id]!;
+    return actualizarPorIdExterno(entrenadorId, e.id, { nombre_es: despues }, antes);
+  });
+
+  // Otros nombres de la biblioteca: la columna es del seed, se deja igual al JSON.
+  const aliasDistintos = yaEstaban.filter((e) => !mismaLista(e.alias_base, aliasBase[e.id] ?? []));
+  await enParalelo(aliasDistintos, CONCURRENCIA, (e) =>
+    actualizarPorIdExterno(entrenadorId, e.id, { alias_base: aliasBase[e.id] ?? [] }),
+  );
+
   console.log(
-    `Ejercicios: ${nuevas.length} nuevos, ${existentes.size} ya estaban, ${sinNombre.length} nombres completados.`,
+    `Ejercicios: ${nuevas.length} nuevos, ${yaEstaban.length} ya estaban ` +
+      `(${sinNombre.length} nombres completados, ${aCorregir.length} corregidos, ` +
+      `${aliasDistintos.length} con otros nombres actualizados).`,
   );
 }
 
@@ -263,10 +349,8 @@ async function main() {
   const ejercicios = (await (await descargar(`${URL_DATASET}/dist/exercises.json`)).json()) as EjercicioDataset[];
   console.log(`Dataset: ${ejercicios.length} ejercicios.`);
 
-  const nombresEs = JSON.parse(
-    readFileSync(join(process.cwd(), "scripts", "datos", "nombres-es.json"), "utf8"),
-  ) as Record<string, string>;
-  const sinTraduccion = ejercicios.filter((e) => !nombresEs[e.id]);
+  const datos = cargarDatosLocales(ejercicios);
+  const sinTraduccion = ejercicios.filter((e) => !datos.nombresEs[e.id]);
   if (sinTraduccion.length > 0) {
     console.warn(
       `Aviso: ${sinTraduccion.length} ejercicios sin nombre en español (quedan en inglés): ` +
@@ -280,7 +364,7 @@ async function main() {
     erroresImagenes = await subirImagenes(ejercicios);
   }
 
-  await insertarFilas(entrenadorId, ejercicios, nombresEs);
+  await insertarFilas(entrenadorId, ejercicios, datos);
 
   if (erroresImagenes > 0) {
     console.warn("Algunas imágenes fallaron: volvé a correr el seed para reintentarlas.");

@@ -14,6 +14,8 @@ export type EjercicioResumen = Pick<
   | "id"
   | "nombre"
   | "nombre_es"
+  | "alias"
+  | "alias_base"
   | "musculos_primarios"
   | "equipamiento"
   | "imagen_inicio"
@@ -40,7 +42,7 @@ export async function listarEjercicios(): Promise<EjercicioResumen[]> {
     const { data, error } = await supabase
       .from("ejercicios")
       .select(
-        "id, nombre, nombre_es, musculos_primarios, equipamiento, imagen_inicio, es_propio, favorito, archivado",
+        "id, nombre, nombre_es, alias, alias_base, musculos_primarios, equipamiento, imagen_inicio, es_propio, favorito, archivado",
       )
       .order("id")
       .range(desde, desde + TAMANO_PAGINA - 1);

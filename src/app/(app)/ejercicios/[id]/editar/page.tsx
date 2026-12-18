@@ -39,6 +39,7 @@ export default async function PaginaEditarEjercicio(props: PageProps<"/ejercicio
             ? null
             : { nombre: ejercicio.nombre, instrucciones: ejercicio.instrucciones }
         }
+        aliasBase={ejercicio.alias_base}
       />
     </div>
   );

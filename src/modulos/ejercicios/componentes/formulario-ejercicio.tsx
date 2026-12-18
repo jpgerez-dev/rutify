@@ -60,6 +60,8 @@ type Props = { usuarioId: string } & (
       imagenesIniciales: ImagenesEjercicio;
       /** Solo para ejercicios del dataset: nombre e instrucciones en inglés. */
       original: { nombre: string; instrucciones: string[] } | null;
+      /** Otros nombres que le pone la biblioteca (solo lectura). */
+      aliasBase: string[];
     }
 );
 
@@ -299,6 +301,29 @@ export function FormularioEjercicio(props: Props) {
                 <FieldDescription>Nombre original: {original.nombre}</FieldDescription>
               )}
               <FieldError errors={[errors.nombre]} />
+            </Field>
+
+            <Field data-invalid={Boolean(errors.alias)}>
+              <FieldLabel htmlFor="alias">Otros nombres</FieldLabel>
+              <Input
+                id="alias"
+                autoComplete="off"
+                autoCapitalize="none"
+                enterKeyHint="next"
+                placeholder="Ej.: búlgara, split squat"
+                aria-invalid={Boolean(errors.alias)}
+                {...form.register("alias")}
+              />
+              <FieldDescription>
+                Separados por coma. Sirven para encontrarlo en la búsqueda, por ejemplo con el nombre
+                que le dan en tu gimnasio.
+              </FieldDescription>
+              {editando && editando.aliasBase.length > 0 && (
+                <FieldDescription>
+                  La biblioteca también lo encuentra como: {editando.aliasBase.join(", ")}.
+                </FieldDescription>
+              )}
+              <FieldError errors={[errors.alias]} />
             </Field>
 
             <Field>
