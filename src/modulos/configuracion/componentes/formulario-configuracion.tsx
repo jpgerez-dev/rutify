@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { mensajeErrorSubida } from "@/lib/storage";
 import { crearClienteNavegador } from "@/lib/supabase/client";
 import { contactoMarca } from "@/modulos/pdf/datos";
 
@@ -142,7 +143,7 @@ export function FormularioConfiguracion({
           upsert: false,
         });
         if (error) {
-          toast.error("No se pudo subir el logo. Revisá la conexión y probá de nuevo.");
+          toast.error(mensajeErrorSubida(error, "el logo"));
           return;
         }
         logoPath = subido = path;

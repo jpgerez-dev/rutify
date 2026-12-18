@@ -30,6 +30,7 @@ export function SelectorImagen({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [procesando, setProcesando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const url =
     valor.tipo === "guardada"
@@ -40,21 +41,28 @@ export function SelectorImagen({
 
   function reemplazar(nuevo: EstadoImagen) {
     if (valor.tipo === "nueva") URL.revokeObjectURL(valor.url);
+    setError(null);
     onCambio(nuevo);
   }
 
   async function alElegir(evento: ChangeEvent<HTMLInputElement>) {
-    const archivo = evento.target.files?.[0];
-    evento.target.value = ""; // permite volver a elegir el mismo archivo
+    const elemento = evento.target;
+    const archivo = elemento.files?.[0];
     if (!archivo) return;
 
     setProcesando(true);
+    setError(null);
     try {
       const blob = await prepararImagen(archivo);
       reemplazar({ tipo: "nueva", blob, url: URL.createObjectURL(blob) });
-    } catch (error) {
-      toast.error(error instanceof ErrorImagen ? error.message : "No pudimos procesar la imagen.");
+    } catch (e) {
+      const mensaje =
+        e instanceof ErrorImagen ? e.message : "No pudimos procesar la foto. Probá con otra.";
+      setError(mensaje);
+      toast.error(mensaje);
     } finally {
+      // Se vacía recién acá, con el archivo ya leído. Así se puede volver a elegir la misma foto.
+      elemento.value = "";
       setProcesando(false);
     }
   }
@@ -113,10 +121,18 @@ export function SelectorImagen({
         </div>
       )}
 
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+
       <input
         ref={input}
         type="file"
-        accept="image/*"
+        // .heic/.heif explícitos: en la compu image/* no siempre los incluye. En iOS
+        // no cambia nada (el selector de fotos ya entrega HEIC o JPEG según el modo).
+        accept="image/*,.heic,.heif"
         tabIndex={-1}
         aria-hidden
         className="sr-only"

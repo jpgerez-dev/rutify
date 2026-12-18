@@ -65,16 +65,32 @@ export async function crearEjercicio(
   }
 
   const supabase = await crearClienteServidor();
+  const nombre = validacion.data.nombre.trim();
   const { error } = await supabase.from("ejercicios").insert({
     ...aFilaEjercicio(validacion.data, true),
-    nombre: validacion.data.nombre.trim(),
+    nombre,
     id,
     es_propio: true,
     imagen_inicio: fotos.data.imagen_inicio,
     imagen_fin: fotos.data.imagen_fin,
   });
 
-  if (error) return fallo(mensajeErrorBD(error));
+  if (error) {
+    // Reintento de un alta que ya se había guardado (se perdió la respuesta): el
+    // formulario reusa el id, así que es el mismo ejercicio y no hay que duplicarlo.
+    if (error.code === "23505") {
+      const { data: existente } = await supabase
+        .from("ejercicios")
+        .select("es_propio, nombre")
+        .eq("id", id)
+        .maybeSingle();
+      if (existente?.es_propio && existente.nombre === nombre) {
+        revalidarEjercicio();
+        return exito({ id });
+      }
+    }
+    return fallo(mensajeErrorBD(error));
+  }
 
   revalidarEjercicio();
   return exito({ id });

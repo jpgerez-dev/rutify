@@ -23,14 +23,12 @@ const opcional = <T extends readonly [string, ...string[]]>(valores: T) =>
 /**
  * Esquema del formulario de ejercicio (crear y editar). Las fotos van aparte
  * (ver esquemaImagenesEjercicio) porque se suben a Storage desde el navegador.
+ * Solo el nombre es obligatorio: músculos, fotos y detalles se completan cuando se quiera.
  */
 export const esquemaEjercicio = z
   .object({
     nombre: z.string().trim().min(1, "Ingresá el nombre.").max(150, "Máximo 150 caracteres."),
-    musculos_primarios: z
-      .array(z.enum(MUSCULOS))
-      .min(1, "Elegí al menos un músculo principal.")
-      .max(MUSCULOS.length),
+    musculos_primarios: z.array(z.enum(MUSCULOS)).max(MUSCULOS.length),
     musculos_secundarios: z.array(z.enum(MUSCULOS)).max(MUSCULOS.length),
     equipamiento: opcional(EQUIPAMIENTOS),
     categoria: opcional(CATEGORIAS),

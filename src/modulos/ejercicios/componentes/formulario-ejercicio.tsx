@@ -3,8 +3,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2Icon } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { unstable_isUnrecognizedActionError, unstable_rethrow, useRouter } from "next/navigation";
+import { useRef, useState, useTransition, type BaseSyntheticEvent } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
@@ -35,6 +35,7 @@ import {
   type Musculo,
 } from "@/lib/etiquetas";
 import { generarUUID } from "@/lib/imagenes-navegador";
+import { mensajeErrorSubida } from "@/lib/storage";
 import { crearClienteNavegador } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -183,6 +184,18 @@ export function FormularioEjercicio(props: Props) {
   const { errors } = form.formState;
   const primarios = useWatch({ control: form.control, name: "musculos_primarios" });
 
+  function alFallarValidacion(_errores: unknown, evento?: BaseSyntheticEvent) {
+    toast.error("Revisá los campos marcados.");
+    // react-hook-form enfoca el primer campo con error, pero no los que usan Controller
+    // sin ref (chips, selectores): en el celular el aviso quedaría fuera de la pantalla.
+    const formulario = evento?.target instanceof HTMLFormElement ? evento.target : null;
+    requestAnimationFrame(() => {
+      formulario
+        ?.querySelector('[data-invalid="true"], [aria-invalid="true"]')
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  }
+
   const onSubmit = form.handleSubmit((datos) => {
     // Fuera de la transición: así el texto del botón cambia al instante.
     setEtapa(imagenInicio.tipo === "nueva" || imagenFin.tipo === "nueva" ? "subiendo" : "guardando");
@@ -215,17 +228,37 @@ export function FormularioEjercicio(props: Props) {
           imagen_inicio: await resolverImagen(imagenInicio, "inicio"),
           imagen_fin: await resolverImagen(imagenFin, "fin"),
         };
-      } catch {
+      } catch (error) {
         await descartarSubidas();
-        toast.error("No se pudieron subir las fotos. Revisá la conexión y probá de nuevo.");
+        toast.error(mensajeErrorSubida(error, "la foto"));
         return;
       }
       setEtapa("guardando");
 
-      const resultado =
-        modo === "crear"
-          ? await crearEjercicio(ejercicioId, datos, imagenes)
-          : await actualizarEjercicio(ejercicioId, datos, imagenes);
+      let resultado: Awaited<ReturnType<typeof crearEjercicio>>;
+      try {
+        resultado =
+          modo === "crear"
+            ? await crearEjercicio(ejercicioId, datos, imagenes)
+            : await actualizarEjercicio(ejercicioId, datos, imagenes);
+      } catch (error) {
+        // Un redirect de Next (p. ej. sesión vencida → /login) sigue su curso.
+        unstable_rethrow(error);
+        if (unstable_isUnrecognizedActionError(error)) {
+          // Hubo un deploy con la página abierta: la acción no llegó a correr.
+          await descartarSubidas();
+          toast.error(
+            "Se publicó una versión nueva de la app mientras cargabas el ejercicio. Recargá la página y probá de nuevo.",
+          );
+        } else {
+          // No se sabe si llegó a guardarse: las fotos quedan (si sobran, no molestan) y
+          // el reintento usa el mismo id, así que no duplica el ejercicio.
+          toast.error(
+            "No pudimos guardar el ejercicio: falló la conexión con el servidor. Revisá tu conexión y probá de nuevo.",
+          );
+        }
+        return;
+      }
 
       if (!resultado.ok) {
         await descartarSubidas();
@@ -241,7 +274,7 @@ export function FormularioEjercicio(props: Props) {
       toast.success(modo === "crear" ? "Ejercicio creado." : "Cambios guardados.");
       router.push(`/ejercicios/${resultado.datos.id}`);
     });
-  });
+  }, alFallarValidacion);
 
   const urlCancelar = editando ? `/ejercicios/${editando.ejercicioId}` : "/ejercicios";
   const original = editando?.original ?? null;
@@ -284,7 +317,8 @@ export function FormularioEjercicio(props: Props) {
                 />
               </div>
               <FieldDescription>
-                Posición inicial y final del movimiento. Se achican solas para que el PDF pese poco.
+                Opcionales: podés agregarlas después. Posición inicial y final del movimiento; se
+                achican solas para que el PDF pese poco.
               </FieldDescription>
             </Field>
           </FieldGroup>
@@ -294,7 +328,7 @@ export function FormularioEjercicio(props: Props) {
           <FieldLegend>Músculos</FieldLegend>
           <FieldGroup>
             <Field data-invalid={Boolean(errors.musculos_primarios)}>
-              <FieldLabel id="musculos-primarios">Principales *</FieldLabel>
+              <FieldLabel id="musculos-primarios">Principales</FieldLabel>
               <Controller
                 control={form.control}
                 name="musculos_primarios"
