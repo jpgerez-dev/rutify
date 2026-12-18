@@ -1,5 +1,6 @@
 /**
- * Seed de la biblioteca de ejercicios desde free-exercise-db (Unlicense).
+ * Seed de la biblioteca de ejercicios: free-exercise-db (Unlicense) más los
+ * ejercicios base de Rutify (máquinas que el dataset no trae).
  *
  *   npm run seed:ejercicios                       # entrenador de ENTRENADOR_EMAIL
  *   npm run seed:ejercicios -- --email otro@x.com # otro entrenador
@@ -15,6 +16,8 @@
  *    esa columna es del seed. Los alias que carga el entrenador (`alias`) no se tocan.
  * 5. Aplica nombres-es-correcciones.json: cambia un nombre en español solo si
  *    todavía tiene el valor viejo (si el entrenador lo renombró, queda el suyo).
+ * 6. Agrega los ejercicios de ejercicios-base.json (id_externo "rutify-…", sin
+ *    fotos), salvo que el entrenador ya haya creado uno propio con ese nombre.
  *
  * Correrlo de nuevo no duplica nada ni pisa lo que editó el entrenador.
  *
@@ -27,6 +30,14 @@ import { parseArgs } from "node:util";
 import { createClient } from "@supabase/supabase-js";
 import sharp from "sharp";
 
+import {
+  CATEGORIAS,
+  EQUIPAMIENTOS,
+  MECANICAS,
+  MUSCULOS,
+  NIVELES_EJERCICIO,
+} from "../src/lib/etiquetas";
+import { normalizar } from "../src/lib/texto";
 import type { Database, TablesInsert, TablesUpdate } from "../src/types/database";
 
 const URL_DATASET = "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main";
@@ -49,12 +60,35 @@ type EjercicioDataset = {
   images: string[];
 };
 
+/** Ejercicio base de Rutify (scripts/datos/ejercicios-base.json), con las claves de la tabla. */
+type EjercicioBase = {
+  id_externo: string;
+  nombre: string;
+  nombre_es: string;
+  alias_base: string[];
+  musculos_primarios: string[];
+  musculos_secundarios: string[];
+  equipamiento: string;
+  categoria: string;
+  mecanica: string;
+  nivel: string;
+};
+
 /** Datos del seed que no vienen del dataset (scripts/datos). */
 type DatosLocales = {
   nombresEs: Record<string, string>;
   /** id_externo → otros nombres de la biblioteca (columna alias_base). */
   aliasBase: Record<string, string[]>;
   correcciones: Record<string, { antes: string; despues: string }>;
+  base: EjercicioBase[];
+};
+
+/** Fila que carga y mantiene el seed (del dataset o base), con todas las columnas. */
+type FilaSeed = TablesInsert<"ejercicios"> & {
+  id_externo: string;
+  nombre: string;
+  nombre_es: string | null;
+  alias_base: string[];
 };
 
 /** Lo que el seed necesita saber de los ejercicios que el entrenador ya tiene. */
@@ -148,7 +182,40 @@ function cargarDatosLocales(ejercicios: EjercicioDataset[]): DatosLocales {
     }
   }
 
-  return { nombresEs, aliasBase, correcciones };
+  const base = leerDatos("ejercicios-base.json") as EjercicioBase[];
+  const idsBase = new Set<string>();
+  for (const ejercicio of base) {
+    const falla = (problema: string) =>
+      new Error(`ejercicios-base.json: ${ejercicio.id_externo ?? "(sin id)"} ${problema}`);
+    if (!/^rutify-[a-z0-9-]+$/.test(ejercicio.id_externo ?? "")) {
+      throw falla('necesita un id_externo "rutify-…" (minúsculas y guiones).');
+    }
+    if (idsBase.has(ejercicio.id_externo)) throw falla("está repetido.");
+    idsBase.add(ejercicio.id_externo);
+    if (!ejercicio.nombre?.trim() || !ejercicio.nombre_es?.trim()) throw falla("necesita nombre y nombre_es.");
+    if (!esListaDeTextos(ejercicio.alias_base)) throw falla("alias_base tiene que ser una lista de textos.");
+    const musculos = [...ejercicio.musculos_primarios, ...ejercicio.musculos_secundarios];
+    if (!musculos.every((m) => incluye(MUSCULOS, m))) throw falla("tiene un músculo desconocido.");
+    if (
+      !incluye(EQUIPAMIENTOS, ejercicio.equipamiento) ||
+      !incluye(CATEGORIAS, ejercicio.categoria) ||
+      !incluye(MECANICAS, ejercicio.mecanica) ||
+      !incluye(NIVELES_EJERCICIO, ejercicio.nivel)
+    ) {
+      throw falla("tiene una clave desconocida (ver src/lib/etiquetas.ts).");
+    }
+  }
+
+  return { nombresEs, aliasBase, correcciones, base };
+}
+
+function incluye(lista: readonly string[], valor: unknown): boolean {
+  return typeof valor === "string" && lista.includes(valor);
+}
+
+/** Para comparar nombres: sin tildes, mayúsculas ni espacios de más. */
+function clave(nombre: string): string {
+  return normalizar(nombre).replace(/\s+/g, " ");
 }
 
 function mismaLista(a: string[], b: string[]) {
@@ -227,23 +294,32 @@ async function subirImagenes(ejercicios: EjercicioDataset[]) {
 // -----------------------------------------------------------------------------
 // Filas
 // -----------------------------------------------------------------------------
-async function ejerciciosExistentes(entrenadorId: string) {
-  const existentes = new Map<string, Existente>();
+/**
+ * Lo que el entrenador ya tiene: los ejercicios del seed por id_externo y los
+ * nombres de los que creó él (para no agregar un base que ya armó por su cuenta).
+ */
+async function ejerciciosDelEntrenador(entrenadorId: string) {
+  const delSeed = new Map<string, Existente>();
+  const propios = new Map<string, string>();
   for (let desde = 0; ; desde += 1000) {
     const { data, error } = await supabase
       .from("ejercicios")
-      .select("id_externo, nombre_es, alias_base")
+      .select("id, id_externo, nombre, nombre_es, alias_base, es_propio")
       .eq("entrenador_id", entrenadorId)
-      .not("id_externo", "is", null)
-      .order("id_externo")
+      .order("id")
       .range(desde, desde + 999);
     if (error) throw new Error(`No se pudieron leer los ejercicios: ${error.message}`);
     for (const fila of data) {
-      existentes.set(fila.id_externo!, { nombre_es: fila.nombre_es, alias_base: fila.alias_base });
+      if (fila.id_externo !== null) {
+        delSeed.set(fila.id_externo, { nombre_es: fila.nombre_es, alias_base: fila.alias_base });
+      }
+      if (fila.es_propio) {
+        for (const nombre of [fila.nombre, fila.nombre_es]) if (nombre) propios.set(clave(nombre), nombre);
+      }
     }
     if (data.length < 1000) break;
   }
-  return existentes;
+  return { delSeed, propios };
 }
 
 /**
@@ -267,35 +343,74 @@ async function actualizarPorIdExterno(
   if (error) throw new Error(`No se pudo actualizar ${idExterno}: ${error.message}`);
 }
 
-async function insertarFilas(entrenadorId: string, ejercicios: EjercicioDataset[], datos: DatosLocales) {
-  const { nombresEs, aliasBase, correcciones } = datos;
-  const existentes = await ejerciciosExistentes(entrenadorId);
+// Todas las columnas en todas las filas: en un insert múltiple, las que
+// faltan en alguna fila llegan como NULL en vez de tomar el default.
+function filaDataset(entrenadorId: string, e: EjercicioDataset, datos: DatosLocales): FilaSeed {
+  return {
+    entrenador_id: entrenadorId,
+    id_externo: e.id,
+    nombre: e.name,
+    nombre_es: datos.nombresEs[e.id] ?? null,
+    alias: [],
+    alias_base: datos.aliasBase[e.id] ?? [],
+    musculos_primarios: e.primaryMuscles,
+    musculos_secundarios: e.secondaryMuscles,
+    equipamiento: e.equipment,
+    categoria: e.category,
+    mecanica: e.mechanic,
+    nivel: e.level,
+    instrucciones: e.instructions,
+    instrucciones_es: null,
+    imagen_inicio: e.images[0] ? `dataset/${e.images[0]}` : null,
+    imagen_fin: e.images[1] ? `dataset/${e.images[1]}` : null,
+    es_propio: false,
+    favorito: false,
+    archivado: false,
+  };
+}
 
-  // Todas las columnas en todas las filas: en un insert múltiple, las que
-  // faltan en alguna fila llegan como NULL en vez de tomar el default.
-  const nuevas: TablesInsert<"ejercicios">[] = ejercicios
-    .filter((e) => !existentes.has(e.id))
-    .map((e) => ({
-      entrenador_id: entrenadorId,
-      id_externo: e.id,
-      nombre: e.name,
-      nombre_es: nombresEs[e.id] ?? null,
-      alias: [],
-      alias_base: aliasBase[e.id] ?? [],
-      musculos_primarios: e.primaryMuscles,
-      musculos_secundarios: e.secondaryMuscles,
-      equipamiento: e.equipment,
-      categoria: e.category,
-      mecanica: e.mechanic,
-      nivel: e.level,
-      instrucciones: e.instructions,
-      instrucciones_es: null,
-      imagen_inicio: e.images[0] ? `dataset/${e.images[0]}` : null,
-      imagen_fin: e.images[1] ? `dataset/${e.images[1]}` : null,
-      es_propio: false,
-      favorito: false,
-      archivado: false,
-    }));
+/** Sin fotos ni instrucciones: el entrenador las carga desde "Editar". */
+function filaBase(entrenadorId: string, e: EjercicioBase): FilaSeed {
+  return {
+    entrenador_id: entrenadorId,
+    id_externo: e.id_externo,
+    nombre: e.nombre,
+    nombre_es: e.nombre_es,
+    alias: [],
+    alias_base: e.alias_base,
+    musculos_primarios: e.musculos_primarios,
+    musculos_secundarios: e.musculos_secundarios,
+    equipamiento: e.equipamiento,
+    categoria: e.categoria,
+    mecanica: e.mecanica,
+    nivel: e.nivel,
+    instrucciones: [],
+    instrucciones_es: null,
+    imagen_inicio: null,
+    imagen_fin: null,
+    es_propio: false,
+    favorito: false,
+    archivado: false,
+  };
+}
+
+async function insertarFilas(entrenadorId: string, ejercicios: EjercicioDataset[], datos: DatosLocales) {
+  const { delSeed, propios } = await ejerciciosDelEntrenador(entrenadorId);
+  const delDataset = ejercicios.map((e) => filaDataset(entrenadorId, e, datos));
+  const base = datos.base.map((e) => filaBase(entrenadorId, e));
+
+  // Un ejercicio base no se agrega si el entrenador ya creó uno propio con ese
+  // nombre (o con uno de sus otros nombres): por ejemplo, su "Sentadilla péndulo".
+  const salteados: string[] = [];
+  const baseNuevos = base.filter((fila) => {
+    if (delSeed.has(fila.id_externo)) return false;
+    const propio = [fila.nombre_es, fila.nombre, ...fila.alias_base]
+      .map((nombre) => nombre && propios.get(clave(nombre)))
+      .find(Boolean);
+    if (propio) salteados.push(`${fila.nombre_es} (ya tiene "${propio}")`);
+    return !propio;
+  });
+  const nuevas = [...delDataset.filter((fila) => !delSeed.has(fila.id_externo)), ...baseNuevos];
 
   for (let i = 0; i < nuevas.length; i += LOTE_FILAS) {
     const { error } = await supabase
@@ -307,35 +422,40 @@ async function insertarFilas(entrenadorId: string, ejercicios: EjercicioDataset[
     if (error) throw new Error(`No se pudieron insertar ejercicios: ${error.message}`);
   }
 
-  const yaEstaban = ejercicios.flatMap((e) => {
-    const existente = existentes.get(e.id);
-    return existente ? [{ id: e.id, ...existente }] : [];
+  const yaEstaban = [...delDataset, ...base].flatMap((fila) => {
+    const existente = delSeed.get(fila.id_externo);
+    return existente ? [{ fila, existente }] : [];
   });
 
   // Ejercicios cargados antes de tener la traducción: completar el nombre.
-  const sinNombre = yaEstaban.filter((e) => e.nombre_es === null && nombresEs[e.id]);
-  await enParalelo(sinNombre, CONCURRENCIA, (e) =>
-    actualizarPorIdExterno(entrenadorId, e.id, { nombre_es: nombresEs[e.id]! }, null),
+  const sinNombre = yaEstaban.filter((e) => e.existente.nombre_es === null && e.fila.nombre_es);
+  await enParalelo(sinNombre, CONCURRENCIA, ({ fila }) =>
+    actualizarPorIdExterno(entrenadorId, fila.id_externo, { nombre_es: fila.nombre_es }, null),
   );
 
   // Traducciones corregidas: solo donde sigue el nombre viejo.
-  const aCorregir = yaEstaban.filter((e) => e.nombre_es === correcciones[e.id]?.antes);
-  await enParalelo(aCorregir, CONCURRENCIA, (e) => {
-    const { antes, despues } = correcciones[e.id]!;
-    return actualizarPorIdExterno(entrenadorId, e.id, { nombre_es: despues }, antes);
+  const aCorregir = yaEstaban.filter(
+    (e) => e.existente.nombre_es === datos.correcciones[e.fila.id_externo]?.antes,
+  );
+  await enParalelo(aCorregir, CONCURRENCIA, ({ fila }) => {
+    const { antes, despues } = datos.correcciones[fila.id_externo]!;
+    return actualizarPorIdExterno(entrenadorId, fila.id_externo, { nombre_es: despues }, antes);
   });
 
-  // Otros nombres de la biblioteca: la columna es del seed, se deja igual al JSON.
-  const aliasDistintos = yaEstaban.filter((e) => !mismaLista(e.alias_base, aliasBase[e.id] ?? []));
-  await enParalelo(aliasDistintos, CONCURRENCIA, (e) =>
-    actualizarPorIdExterno(entrenadorId, e.id, { alias_base: aliasBase[e.id] ?? [] }),
+  // Otros nombres de la biblioteca: la columna es del seed, se deja igual a los JSON.
+  const aliasDistintos = yaEstaban.filter((e) => !mismaLista(e.existente.alias_base, e.fila.alias_base));
+  await enParalelo(aliasDistintos, CONCURRENCIA, ({ fila }) =>
+    actualizarPorIdExterno(entrenadorId, fila.id_externo, { alias_base: fila.alias_base }),
   );
 
   console.log(
-    `Ejercicios: ${nuevas.length} nuevos, ${yaEstaban.length} ya estaban ` +
+    `Ejercicios: ${nuevas.length} nuevos (${baseNuevos.length} base), ${yaEstaban.length} ya estaban ` +
       `(${sinNombre.length} nombres completados, ${aCorregir.length} corregidos, ` +
       `${aliasDistintos.length} con otros nombres actualizados).`,
   );
+  if (salteados.length > 0) {
+    console.log(`Ejercicios base salteados porque ya existen como propios: ${salteados.join("; ")}.`);
+  }
 }
 
 // -----------------------------------------------------------------------------

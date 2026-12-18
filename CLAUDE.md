@@ -32,7 +32,7 @@ npm run db:types     # regenerar src/types/database.ts desde el proyecto vincula
 npm run db:advisors  # chequeos de seguridad/performance de Supabase
 npx supabase migration new <nombre>   # crear una migración nueva (nunca inventar el nombre a mano)
 
-npm run seed:ejercicios                        # biblioteca de free-exercise-db para ENTRENADOR_EMAIL
+npm run seed:ejercicios                        # biblioteca (free-exercise-db + base) para ENTRENADOR_EMAIL
 npm run seed:ejercicios -- --email <email>     # para otro usuario (p. ej. el temporal de las pruebas)
 npm run seed:ejercicios -- --sin-imagenes      # solo filas (las imágenes ya están en Storage)
 ```
@@ -159,3 +159,4 @@ Ver `.env.example`. `NEXT_PUBLIC_*` llega al navegador; `SUPABASE_SECRET_KEY` so
 - Pruebas con Playwright: si la ventana del navegador queda tapada, Chrome frena el render y las acciones dan timeout → `page.bringToFront()`. Usar un usuario temporal creado con la Admin API (secret key) y borrarlo al final (sus datos se borran en cascada).
 - Supabase-js: en un insert de varias filas, las columnas que faltan en alguna fila llegan como NULL (no toman el default). Mandar todas las columnas en todas las filas.
 - Fuente de ejercicios: free-exercise-db (github.com/yuhonas/free-exercise-db, Unlicense). Imágenes copiadas a Storage, nunca hotlink.
+- Ejercicios base (`scripts/datos/ejercicios-base.json`): máquinas que el dataset no trae (péndulo, hack inversa, prensa horizontal…), con `id_externo` "rutify-…", sin fotos ni instrucciones. Se cargan con el mismo seed y se tratan como los del dataset (`es_propio = false`: se archivan, no se borran). El `id_externo` no se cambia nunca: es lo que hace que el seed no los duplique. Si el entrenador ya creó uno propio con el mismo nombre (o uno de sus otros nombres), el seed no lo agrega y lo avisa. Antes de sumar uno, buscar en el dataset si ya existe con otro nombre: muchas veces falta un alias, no el ejercicio.
