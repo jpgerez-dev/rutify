@@ -147,7 +147,7 @@ Ver `.env.example`. `NEXT_PUBLIC_*` llega al navegador; `SUPABASE_SECRET_KEY` so
 | 8 | Configuración del entrenador | ✅ Hecha (mergeada en `main`) |
 | 9 | Deploy en Netlify | ✅ Hecha (mergeada en `main`) |
 | 10 | Deslizar entre secciones | ✅ Hecha (mergeada en `main`) |
-| — | Feedback de diciembre: alta de ejercicios, PDF por día, búsqueda con alias, ejercicios base | En curso (rama `fix/feedback-diciembre`) |
+| — | Feedback de diciembre: alta de ejercicios, PDF por día, búsqueda con alias, ejercicios base | ✅ Hecho en la rama `fix/feedback-diciembre` (migración y seed ya aplicados; falta el PR) |
 
 ## Flujo de trabajo
 
@@ -157,6 +157,12 @@ Ver `.env.example`. `NEXT_PUBLIC_*` llega al navegador; `SUPABASE_SECRET_KEY` so
 - Al terminar cada etapa: `npm run check && npm run build`, prueba en el navegador en viewport mobile, commit y lista de qué probar a mano.
 - Para pruebas E2E usar `npm run build && npx next start -p 3100`.
 - Pruebas con Playwright: si la ventana del navegador queda tapada, Chrome frena el render y las acciones dan timeout → `page.bringToFront()`. Usar un usuario temporal creado con la Admin API (secret key) y borrarlo al final (sus datos se borran en cascada).
+- Playwright y la carga de las páginas de `(app)`:
+  - El contenido llega oculto detrás de `loading.tsx` y se revela recién un momento después del `load`. Playwright encuentra los elementos pero no puede enfocarlos, y lo que tipea va al `body`.
+  - Antes de tocar algo, esperar a que se vea y a que React lo haya hidratado: el nodo tiene una clave `__reactFiber…`.
+  - `networkidle` no sirve después del login (es una navegación del lado del cliente).
+  - Las fotos se eligen como el usuario: tocar el botón y usar el evento `filechooser`.
+  - Lo que el usuario tipea antes de hidratar no se pierde: React 19 lo reaplica solo.
 - Supabase-js: en un insert de varias filas, las columnas que faltan en alguna fila llegan como NULL (no toman el default). Mandar todas las columnas en todas las filas.
 - Fuente de ejercicios: free-exercise-db (github.com/yuhonas/free-exercise-db, Unlicense). Imágenes copiadas a Storage, nunca hotlink.
 - Ejercicios base (`scripts/datos/ejercicios-base.json`): máquinas que el dataset no trae (péndulo, hack inversa, prensa horizontal…), con `id_externo` "rutify-…", sin fotos ni instrucciones. Se cargan con el mismo seed y se tratan como los del dataset (`es_propio = false`: se archivan, no se borran). El `id_externo` no se cambia nunca: es lo que hace que el seed no los duplique. Si el entrenador ya creó uno propio con el mismo nombre (o uno de sus otros nombres), el seed no lo agrega y lo avisa. Antes de sumar uno, buscar en el dataset si ya existe con otro nombre: muchas veces falta un alias, no el ejercicio.
