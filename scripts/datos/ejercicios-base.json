@@ -1,0 +1,163 @@
+[
+  {
+    "id_externo": "rutify-sentadilla-pendulo",
+    "nombre": "Pendulum Squat",
+    "nombre_es": "Sentadilla péndulo",
+    "alias_base": ["péndulo", "máquina péndulo", "sentadilla en péndulo"],
+    "musculos_primarios": ["quadriceps"],
+    "musculos_secundarios": ["glutes"],
+    "equipamiento": "machine",
+    "categoria": "strength",
+    "mecanica": "compound",
+    "nivel": "beginner"
+  },
+  {
+    "id_externo": "rutify-hack-inversa",
+    "nombre": "Reverse Hack Squat",
+    "nombre_es": "Sentadilla hack inversa",
+    "alias_base": ["hack inversa", "hack invertida", "hack al revés", "reverse hack"],
+    "musculos_primarios": ["glutes", "quadriceps"],
+    "musculos_secundarios": ["hamstrings"],
+    "equipamiento": "machine",
+    "categoria": "strength",
+    "mecanica": "compound",
+    "nivel": "beginner"
+  },
+  {
+    "id_externo": "rutify-prensa-horizontal",
+    "nombre": "Seated Leg Press",
+    "nombre_es": "Prensa horizontal",
+    "alias_base": ["prensa sentado", "prensa horizontal sentado"],
+    "musculos_primarios": ["quadriceps"],
+    "musculos_secundarios": ["glutes", "hamstrings"],
+    "equipamiento": "machine",
+    "categoria": "strength",
+    "mecanica": "compound",
+    "nivel": "beginner"
+  },
+  {
+    "id_externo": "rutify-prensa-una-pierna",
+    "nombre": "Single-Leg Leg Press",
+    "nombre_es": "Prensa a una pierna",
+    "alias_base": ["prensa unilateral", "prensa a 1 pierna"],
+    "musculos_primarios": ["quadriceps"],
+    "musculos_secundarios": ["glutes", "hamstrings"],
+    "equipamiento": "machine",
+    "categoria": "strength",
+    "mecanica": "compound",
+    "nivel": "beginner"
+  },
+  {
+    "id_externo": "rutify-sentadilla-cinturon",
+    "nombre": "Belt Squat",
+    "nombre_es": "Sentadilla con cinturón",
+    "alias_base": ["sentadilla con cinto", "máquina de belt squat"],
+    "musculos_primarios": ["quadriceps"],
+    "musculos_secundarios": ["glutes"],
+    "equipamiento": "machine",
+    "categoria": "strength",
+    "mecanica": "compound",
+    "nivel": "beginner"
+  },
+  {
+    "id_externo": "rutify-hip-thrust-maquina",
+    "nombre": "Machine Hip Thrust",
+    "nombre_es": "Hip thrust en máquina",
+    "alias_base": [
+      "máquina de hip thrust",
+      "empuje de cadera en máquina",
+      "puente de glúteos en máquina",
+      "glute drive"
+    ],
+    "musculos_primarios": ["glutes"],
+    "musculos_secundarios": ["hamstrings"],
+    "equipamiento": "machine",
+    "categoria": "strength",
+    "mecanica": "compound",
+    "nivel": "beginner"
+  },
+  {
+    "id_externo": "rutify-patada-gluteo-maquina",
+    "nombre": "Machine Glute Kickback",
+    "nombre_es": "Patada de glúteo en máquina",
+    "alias_base": ["máquina de glúteos", "patada de burro en máquina", "kickback en máquina"],
+    "musculos_primarios": ["glutes"],
+    "musculos_secundarios": ["hamstrings"],
+    "equipamiento": "machine",
+    "categoria": "strength",
+    "mecanica": "isolation",
+    "nivel": "beginner"
+  },
+  {
+    "id_externo": "rutify-abduccion-cadera-polea",
+    "nombre": "Cable Hip Abduction",
+    "nombre_es": "Abducción de cadera en polea",
+    "alias_base": ["glúteo medio en polea", "patada lateral en polea", "abductores en polea"],
+    "musculos_primarios": ["abductors"],
+    "musculos_secundarios": ["glutes"],
+    "equipamiento": "cable",
+    "categoria": "strength",
+    "mecanica": "isolation",
+    "nivel": "beginner"
+  },
+  {
+    "id_externo": "rutify-extension-lumbar-maquina",
+    "nombre": "Machine Back Extension",
+    "nombre_es": "Extensión lumbar en máquina",
+    "alias_base": ["lumbares en máquina", "máquina de lumbares", "hiperextensión en máquina"],
+    "musculos_primarios": ["lower back"],
+    "musculos_secundarios": ["glutes", "hamstrings"],
+    "equipamiento": "machine",
+    "categoria": "strength",
+    "mecanica": "isolation",
+    "nivel": "beginner"
+  },
+  {
+    "id_externo": "rutify-dominadas-asistidas",
+    "nombre": "Machine Assisted Pull-Up",
+    "nombre_es": "Dominadas asistidas en máquina",
+    "alias_base": ["gravitron", "dominadas asistidas", "máquina de dominadas"],
+    "musculos_primarios": ["lats"],
+    "musculos_secundarios": ["biceps", "middle back"],
+    "equipamiento": "machine",
+    "categoria": "strength",
+    "mecanica": "compound",
+    "nivel": "beginner"
+  },
+  {
+    "id_externo": "rutify-remo-sentado-maquina",
+    "nombre": "Seated Machine Row",
+    "nombre_es": "Remo sentado en máquina",
+    "alias_base": ["remo en máquina", "remo con pecho apoyado", "remo máquina"],
+    "musculos_primarios": ["middle back"],
+    "musculos_secundarios": ["lats", "biceps"],
+    "equipamiento": "machine",
+    "categoria": "strength",
+    "mecanica": "compound",
+    "nivel": "beginner"
+  },
+  {
+    "id_externo": "rutify-fondos-asistidos",
+    "nombre": "Machine Assisted Dip",
+    "nombre_es": "Fondos asistidos en máquina",
+    "alias_base": ["fondos asistidos", "fondos en gravitron", "gravitron fondos"],
+    "musculos_primarios": ["triceps"],
+    "musculos_secundarios": ["chest", "shoulders"],
+    "equipamiento": "machine",
+    "categoria": "strength",
+    "mecanica": "compound",
+    "nivel": "beginner"
+  },
+  {
+    "id_externo": "rutify-vuelos-laterales-maquina",
+    "nombre": "Machine Lateral Raise",
+    "nombre_es": "Vuelos laterales en máquina",
+    "alias_base": ["elevaciones laterales en máquina", "laterales en máquina", "máquina de vuelos laterales"],
+    "musculos_primarios": ["shoulders"],
+    "musculos_secundarios": [],
+    "equipamiento": "machine",
+    "categoria": "strength",
+    "mecanica": "isolation",
+    "nivel": "beginner"
+  }
+]

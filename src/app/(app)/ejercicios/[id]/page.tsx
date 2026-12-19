@@ -16,7 +16,7 @@ import { AccionesEjercicio } from "@/modulos/ejercicios/componentes/acciones-eje
 import { BotonFavorito } from "@/modulos/ejercicios/componentes/boton-favorito";
 import { ImagenEjercicio } from "@/modulos/ejercicios/componentes/imagen-ejercicio";
 import { contarUsosDeEjercicio, obtenerEjercicio } from "@/modulos/ejercicios/consultas";
-import { nombreVisible } from "@/modulos/ejercicios/utilidades";
+import { nombreVisible, otrosNombres } from "@/modulos/ejercicios/utilidades";
 
 export async function generateMetadata(props: PageProps<"/ejercicios/[id]">): Promise<Metadata> {
   const { id } = await props.params;
@@ -63,6 +63,7 @@ export default async function PaginaEjercicio(props: PageProps<"/ejercicios/[id]
   const instrucciones = ejercicio.instrucciones_es ?? ejercicio.instrucciones;
   const instruccionesEnIngles = ejercicio.instrucciones_es === null && instrucciones.length > 0;
   const categoria = etiquetaCategoria(ejercicio.categoria);
+  const otros = otrosNombres(ejercicio);
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -74,6 +75,11 @@ export default async function PaginaEjercicio(props: PageProps<"/ejercicios/[id]
           {nombreOriginal && (
             <p lang="en" className="mt-0.5 text-sm text-muted-foreground">
               {nombreOriginal}
+            </p>
+          )}
+          {otros.length > 0 && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              También se busca como: {otros.join(", ")}
             </p>
           )}
           <div className="mt-2 flex flex-wrap gap-1.5">

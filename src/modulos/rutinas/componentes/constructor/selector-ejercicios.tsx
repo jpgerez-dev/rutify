@@ -110,7 +110,7 @@ function ContenidoSelector({
 
   const ejercicios = biblioteca.estado === "lista" ? biblioteca.ejercicios : null;
   const indexados = useMemo(
-    () => (ejercicios ? indexarEjercicios(favoritosPrimero(ejercicios)) : []),
+    () => indexarEjercicios(ejercicios ? favoritosPrimero(ejercicios) : []),
     [ejercicios],
   );
   const filtrados = useMemo(

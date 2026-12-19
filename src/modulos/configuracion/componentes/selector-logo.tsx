@@ -43,8 +43,8 @@ export function SelectorLogo({
   }
 
   async function alElegir(evento: ChangeEvent<HTMLInputElement>) {
-    const archivo = evento.target.files?.[0];
-    evento.target.value = ""; // permite volver a elegir el mismo archivo
+    const elemento = evento.target;
+    const archivo = elemento.files?.[0];
     if (!archivo) return;
 
     setProcesando(true);
@@ -54,6 +54,8 @@ export function SelectorLogo({
     } catch (error) {
       toast.error(error instanceof ErrorImagen ? error.message : "No pudimos procesar la imagen.");
     } finally {
+      // Se vacía recién acá, con el archivo ya leído. Así se puede volver a elegir el mismo.
+      elemento.value = "";
       setProcesando(false);
     }
   }

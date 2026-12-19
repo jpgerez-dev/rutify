@@ -12,7 +12,7 @@ import {
   type Musculo,
   type NivelEjercicio,
 } from "@/lib/etiquetas";
-import { vacioANulo } from "@/lib/texto";
+import { normalizar, vacioANulo } from "@/lib/texto";
 import type { Tables, TablesUpdate } from "@/types/database";
 
 export const esquemaId = z.uuid("Identificador inválido.");
@@ -20,17 +20,44 @@ export const esquemaId = z.uuid("Identificador inválido.");
 const opcional = <T extends readonly [string, ...string[]]>(valores: T) =>
   z.union([z.enum(valores), z.literal("")]);
 
+/** Otros nombres de un ejercicio (la base admite hasta 20). */
+export const MAXIMO_ALIAS = 20;
+export const LARGO_ALIAS = 60;
+
+/**
+ * Texto del formulario → otros nombres: separados por coma (o renglón), sin
+ * espacios de más ni repetidos ("Hip thrust, hip  thrust" → ["Hip thrust"]).
+ */
+export function textoAAlias(texto: string): string[] {
+  const vistos = new Set<string>();
+  const alias: string[] = [];
+  for (const parte of texto.split(/[,;\n]/)) {
+    const limpio = parte.trim().replace(/\s+/g, " ");
+    const clave = normalizar(limpio);
+    if (!limpio || vistos.has(clave)) continue;
+    vistos.add(clave);
+    alias.push(limpio);
+  }
+  return alias;
+}
+
 /**
  * Esquema del formulario de ejercicio (crear y editar). Las fotos van aparte
  * (ver esquemaImagenesEjercicio) porque se suben a Storage desde el navegador.
+ * Solo el nombre es obligatorio: músculos, fotos y detalles se completan cuando se quiera.
  */
 export const esquemaEjercicio = z
   .object({
     nombre: z.string().trim().min(1, "Ingresá el nombre.").max(150, "Máximo 150 caracteres."),
-    musculos_primarios: z
-      .array(z.enum(MUSCULOS))
-      .min(1, "Elegí al menos un músculo principal.")
-      .max(MUSCULOS.length),
+    alias: z
+      .string()
+      .max(2000, "Es demasiado largo.")
+      .refine((texto) => textoAAlias(texto).length <= MAXIMO_ALIAS, `Hasta ${MAXIMO_ALIAS} nombres.`)
+      .refine(
+        (texto) => textoAAlias(texto).every((alias) => alias.length <= LARGO_ALIAS),
+        `Cada nombre puede tener hasta ${LARGO_ALIAS} caracteres.`,
+      ),
+    musculos_primarios: z.array(z.enum(MUSCULOS)).max(MUSCULOS.length),
     musculos_secundarios: z.array(z.enum(MUSCULOS)).max(MUSCULOS.length),
     equipamiento: opcional(EQUIPAMIENTOS),
     categoria: opcional(CATEGORIAS),
@@ -47,6 +74,7 @@ export type DatosEjercicio = z.infer<typeof esquemaEjercicio>;
 
 export const VALORES_INICIALES_EJERCICIO: DatosEjercicio = {
   nombre: "",
+  alias: "",
   musculos_primarios: [],
   musculos_secundarios: [],
   equipamiento: "",
@@ -81,6 +109,7 @@ export function aFilaEjercicio(datos: DatosEjercicio, esPropio: boolean): Tables
   return {
     ...(esPropio ? { nombre } : {}),
     nombre_es: nombre,
+    alias: textoAAlias(datos.alias),
     musculos_primarios: datos.musculos_primarios,
     musculos_secundarios: datos.musculos_secundarios,
     equipamiento: vacioANulo(datos.equipamiento),
@@ -102,6 +131,7 @@ export function aValoresFormulario(fila: Tables<"ejercicios">): DatosEjercicio {
   const primarios = musculos(fila.musculos_primarios);
   return {
     nombre: fila.nombre_es ?? fila.nombre,
+    alias: fila.alias.join(", "),
     musculos_primarios: primarios,
     musculos_secundarios: musculos(fila.musculos_secundarios).filter((m) => !primarios.includes(m)),
     equipamiento: enLista<Equipamiento>(EQUIPAMIENTOS, fila.equipamiento),

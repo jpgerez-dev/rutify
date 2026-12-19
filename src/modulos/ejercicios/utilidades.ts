@@ -1,6 +1,7 @@
 /** Utilidades de ejercicios compartidas entre servidor y cliente. */
 
 import { urlPublicaStorage } from "@/lib/storage";
+import { normalizar } from "@/lib/texto";
 
 export const BUCKET_EJERCICIOS = "ejercicios";
 
@@ -10,6 +11,27 @@ export type PosicionImagen = (typeof POSICIONES_IMAGEN)[number];
 /** Nombre a mostrar: el español si existe, si no el original del dataset. */
 export function nombreVisible(ejercicio: { nombre: string; nombre_es: string | null }): string {
   return ejercicio.nombre_es ?? ejercicio.nombre;
+}
+
+/**
+ * Otros nombres con los que lo encuentra la búsqueda: primero los del
+ * entrenador y después los de la biblioteca, sin repetir ni repetir el nombre.
+ */
+export function otrosNombres(ejercicio: {
+  nombre: string;
+  nombre_es: string | null;
+  alias: string[];
+  alias_base: string[];
+}): string[] {
+  const vistos = new Set([normalizar(ejercicio.nombre), normalizar(nombreVisible(ejercicio))]);
+  const resultado: string[] = [];
+  for (const alias of [...ejercicio.alias, ...ejercicio.alias_base]) {
+    const clave = normalizar(alias);
+    if (!clave || vistos.has(clave)) continue;
+    vistos.add(clave);
+    resultado.push(alias);
+  }
+  return resultado;
 }
 
 /** URL pública de una imagen guardada en el bucket (en la base se guarda el path). */

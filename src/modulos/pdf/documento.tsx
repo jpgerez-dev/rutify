@@ -1,4 +1,5 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { Fragment, type ReactNode } from "react";
 
 import type { Parametros } from "@/modulos/rutinas/esquemas";
 
@@ -7,6 +8,11 @@ import type { DatosPdf } from "./datos";
 /**
  * PDF de una rutina (A4). Helvetica (estándar del PDF): no se embebe ninguna
  * fuente, así el archivo queda liviano. Cubre los acentos, la ñ, «», – y ×.
+ *
+ * Cada día es un <Page> propio, así que arranca en una hoja nueva (el primero va
+ * debajo del encabezado de la rutina). Las progresiones van en otro <Page> al
+ * final. Las tarjetas no se cortan: si un día no entra en una hoja, sigue en la
+ * próxima con el título "(cont.)".
  */
 
 const COLOR = {
@@ -31,6 +37,7 @@ const s = StyleSheet.create({
   // no dibuja los elementos fijos (el pie). Un lineHeight sin unidad se convierte a
   // puntos con el fontSize del MISMO estilo (si falta, usa 18) y se hereda así.
   contenido: { fontSize: 10, lineHeight: 1.35 },
+  encabezado: { marginBottom: 18 },
   marca: {
     flexDirection: "row",
     alignItems: "center",
@@ -60,8 +67,8 @@ const s = StyleSheet.create({
     letterSpacing: 0.6,
     marginBottom: 2,
   },
-  dia: { marginTop: 18 },
-  diaEncabezado: {
+  cierre: { marginTop: 20 },
+  seccionEncabezado: {
     paddingVertical: 6,
     paddingHorizontal: 9,
     borderRadius: 4,
@@ -70,8 +77,8 @@ const s = StyleSheet.create({
     borderLeftColor: COLOR.primario,
     marginBottom: 2,
   },
-  diaNombre: { fontFamily: "Helvetica-Bold", fontSize: 13, lineHeight: 1.2 },
-  diaIndicaciones: { fontSize: 9.5, color: COLOR.tenue, marginTop: 2 },
+  seccionTitulo: { fontFamily: "Helvetica-Bold", fontSize: 13, lineHeight: 1.2 },
+  seccionDetalle: { fontSize: 9.5, color: COLOR.tenue, marginTop: 2 },
   diaVacio: { fontSize: 9.5, color: COLOR.tenue, marginTop: 6, marginLeft: 9 },
   ejercicio: {
     flexDirection: "row",
@@ -116,13 +123,6 @@ const s = StyleSheet.create({
   parametroEtiqueta: { fontSize: 8, color: COLOR.tenue },
   parametroValor: { fontSize: 8.5, fontFamily: "Helvetica-Bold" },
   notas: { fontSize: 9, color: COLOR.tenue, marginTop: 4, fontFamily: "Helvetica-Oblique" },
-  seccionTitulo: {
-    fontFamily: "Helvetica-Bold",
-    fontSize: 13,
-    lineHeight: 1.2,
-    marginTop: 20,
-    marginBottom: 4,
-  },
   progresion: {
     flexDirection: "row",
     gap: 10,
@@ -159,13 +159,211 @@ const ETIQUETAS: Record<Exclude<keyof Parametros, "notas">, string> = {
 /** Las imágenes llegan ya achicadas como data URL (clave: path de Storage). */
 export type ImagenesPdf = Map<string, string>;
 
+type Dia = DatosPdf["dias"][number];
+type EjercicioPdf = Dia["ejercicios"][number];
+type Progresion = DatosPdf["progresiones"][number];
+
+// -----------------------------------------------------------------------------
+// Bloques que no se cortan
+// -----------------------------------------------------------------------------
+
+/**
+ * Un bloque con wrap={false} más alto que la hoja no pasa a la siguiente: react-pdf
+ * lo deja salirse por abajo y se pierde lo que queda afuera. Los textos libres
+ * pueden ser largos (notas de 1000 caracteres, indicaciones de 2000, muchos
+ * renglones cortos), así que un bloque que podría no entrar en una hoja se deja
+ * cortar. Los renglones se cuentan a ojo, con pocos caracteres por renglón para
+ * errar del lado seguro: 40 entran de sobra debajo del título "(cont.)".
+ */
+const RENGLONES_POR_BLOQUE = 40;
+
+function renglones(texto: string | null | undefined, caracteresPorRenglon: number): number {
+  if (!texto) return 0;
+  return texto
+    .split("\n")
+    .reduce((total, linea) => total + Math.max(1, Math.ceil(linea.length / caracteresPorRenglon)), 0);
+}
+
+const renglonesEjercicio = (ejercicio: EjercicioPdf | undefined) => renglones(ejercicio?.notas, 60);
+const renglonesSemana = (progresion: Progresion | undefined) =>
+  renglones(progresion?.descripciones.join("\n"), 85);
+
+// -----------------------------------------------------------------------------
+// Título "(cont.)"
+// -----------------------------------------------------------------------------
+
+type PropsHoja = { pageNumber: number; subPageNumber?: number };
+
+/**
+ * Dice si una hoja continúa una sección (un día o las progresiones) que empezó en
+ * una hoja anterior del mismo <Page>. react-pdf no informa dónde quedó cada
+ * elemento, pero llama a los `render` en dos pasadas:
+ * - Al calcular los cortes, solo con `pageNumber` (`subPageNumber` es undefined):
+ *   el título se reserva desde la segunda hoja, así nunca se pisa con lo de abajo.
+ * - En la pasada final, hoja por hoja y en el orden del árbol. El bloque que abre la
+ *   sección anota en qué hoja quedó: no siempre es la primera, porque el día 1
+ *   comparte hoja con el encabezado de la rutina y, si no entra, pasa a la
+ *   siguiente. El título fijo va antes en el árbol, así que en esa hoja todavía no
+ *   lo sabe y no se muestra (ahí está el título normal); aparece en las siguientes.
+ */
+function crearSeguimiento() {
+  let primeraPagina: number | undefined;
+  let hojaInicio: number | undefined;
+  return {
+    marcarInicio: ({ subPageNumber }: PropsHoja) => {
+      if (subPageNumber !== undefined) hojaInicio = subPageNumber;
+      return null;
+    },
+    esContinuacion: ({ pageNumber, subPageNumber }: PropsHoja) => {
+      if (subPageNumber === undefined) {
+        primeraPagina ??= pageNumber;
+        return pageNumber > primeraPagina;
+      }
+      return hojaInicio !== undefined && subPageNumber > hojaInicio;
+    },
+  };
+}
+
+function TituloSeccion({
+  titulo,
+  detalle,
+  continuacion = false,
+}: {
+  titulo: string;
+  detalle?: string | null;
+  continuacion?: boolean;
+}) {
+  return (
+    <View style={s.seccionEncabezado}>
+      <Text style={s.seccionTitulo}>{continuacion ? `${titulo} (cont.)` : titulo}</Text>
+      {detalle ? <Text style={s.seccionDetalle}>{detalle}</Text> : null}
+    </View>
+  );
+}
+
+type Elemento = { nodo: ReactNode; renglones: number };
+
+/**
+ * Una sección con título. El título va pegado al primer elemento en un bloque que
+ * no se corta, así nunca queda solo al pie de una hoja. Si la sección ocupa más de
+ * una hoja, las siguientes lo repiten con "(cont.)". El texto de cierre, si va
+ * acá, se pega al último elemento: solo en una hoja quedaría debajo de un "(cont.)"
+ * sin nada.
+ */
+function Seccion({
+  titulo,
+  detalle,
+  primero,
+  resto,
+  cierre,
+}: {
+  titulo: string;
+  detalle?: string | null;
+  primero: Elemento;
+  resto: Elemento[];
+  cierre?: Elemento | null;
+}) {
+  // Los `render` no son hooks: react-pdf los llama al paginar, fuera de React.
+  const seguimiento = crearSeguimiento();
+  const conCierre = (elemento: Elemento): Elemento => {
+    if (!cierre) return elemento;
+    const renglonesJuntos = elemento.renglones + cierre.renglones;
+    return {
+      nodo: (
+        <View wrap={renglonesJuntos > RENGLONES_POR_BLOQUE}>
+          {elemento.nodo}
+          {cierre.nodo}
+        </View>
+      ),
+      renglones: renglonesJuntos,
+    };
+  };
+  const apertura = resto.length === 0 ? conCierre(primero) : primero;
+  const siguientes = resto.map((elemento, i) => (i === resto.length - 1 ? conCierre(elemento) : elemento));
+
+  return (
+    <>
+      <View
+        fixed
+        render={(hoja) =>
+          seguimiento.esContinuacion(hoja) ? <TituloSeccion titulo={titulo} continuacion /> : null
+        }
+      />
+      <View wrap={renglones(detalle, 95) + apertura.renglones > RENGLONES_POR_BLOQUE}>
+        <View render={seguimiento.marcarInicio} />
+        <TituloSeccion titulo={titulo} detalle={detalle} />
+        {apertura.nodo}
+      </View>
+      {siguientes.map((elemento, i) => (
+        <Fragment key={i}>{elemento.nodo}</Fragment>
+      ))}
+    </>
+  );
+}
+
+// -----------------------------------------------------------------------------
+// Partes del documento
+// -----------------------------------------------------------------------------
+
+function Pie({ texto }: { texto: string }) {
+  return (
+    <View style={s.pie} fixed>
+      <Text>{texto}</Text>
+      <Text render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`} />
+    </View>
+  );
+}
+
+function EncabezadoRutina({ datos, logo }: { datos: DatosPdf; logo: string | undefined }) {
+  const { rutina, marca } = datos;
+  const hayMarca = Boolean(logo || marca.nombre || marca.contacto.length > 0);
+  return (
+    <View style={s.encabezado}>
+      {hayMarca && (
+        <View style={s.marca}>
+          {/* eslint-disable-next-line jsx-a11y/alt-text -- Image de react-pdf no tiene alt */}
+          {logo && <Image src={logo} style={s.logo} />}
+          <View>
+            {marca.nombre && <Text style={s.marcaNombre}>{marca.nombre}</Text>}
+            {marca.contacto.length > 0 && (
+              <Text style={s.contacto}>{marca.contacto.join("   ·   ")}</Text>
+            )}
+          </View>
+        </View>
+      )}
+
+      <Text style={s.titulo}>{rutina.nombre}</Text>
+      {(rutina.para || rutina.periodo) && (
+        <Text style={s.subtitulo}>
+          {rutina.para && <Text style={s.para}>{rutina.para}</Text>}
+          {rutina.para && rutina.periodo && "   ·   "}
+          {rutina.periodo}
+        </Text>
+      )}
+
+      {rutina.objetivo && (
+        <View style={s.caja}>
+          <Text style={s.cajaEtiqueta}>Objetivo</Text>
+          <Text>{rutina.objetivo}</Text>
+        </View>
+      )}
+      {rutina.notas && (
+        <View style={s.caja}>
+          <Text style={s.cajaEtiqueta}>Indicaciones generales</Text>
+          <Text>{rutina.notas}</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
 function Ejercicio({
   numero,
   ejercicio,
   imagenes,
 }: {
   numero: number;
-  ejercicio: DatosPdf["dias"][number]["ejercicios"][number];
+  ejercicio: EjercicioPdf;
   imagenes: ImagenesPdf;
 }) {
   const fuentes = ejercicio.imagenes
@@ -176,7 +374,7 @@ function Ejercicio({
     .filter((par): par is readonly [string, string] => Boolean(par[1]));
 
   return (
-    <View style={s.ejercicio} wrap={false}>
+    <View style={s.ejercicio} wrap={renglonesEjercicio(ejercicio) > RENGLONES_POR_BLOQUE}>
       <Text style={s.numero}>{numero}</Text>
       {fuentes.length > 0 && (
         <View style={s.imagenes}>
@@ -204,62 +402,50 @@ function Ejercicio({
   );
 }
 
-function Dia({ dia, imagenes }: { dia: DatosPdf["dias"][number]; imagenes: ImagenesPdf }) {
-  const [primero, ...resto] = dia.ejercicios;
+function Semana({ progresion }: { progresion: Progresion }) {
   return (
-    <View style={s.dia}>
-      {/* El encabezado va pegado al primer ejercicio: nunca queda solo al pie de una página. */}
-      <View wrap={false}>
-        <View style={s.diaEncabezado}>
-          <Text style={s.diaNombre}>{dia.nombre}</Text>
-          {dia.indicaciones && <Text style={s.diaIndicaciones}>{dia.indicaciones}</Text>}
-        </View>
-        {primero ? (
-          <Ejercicio numero={1} ejercicio={primero} imagenes={imagenes} />
-        ) : (
-          <Text style={s.diaVacio}>Sin ejercicios.</Text>
-        )}
+    <View style={s.progresion} wrap={renglonesSemana(progresion) > RENGLONES_POR_BLOQUE}>
+      <Text style={s.progresionSemana}>Semana {progresion.semana}</Text>
+      <View style={s.cuerpo}>
+        {progresion.descripciones.map((d, j) => (
+          <Text key={j}>{d}</Text>
+        ))}
       </View>
-      {resto.map((ejercicio, j) => (
-        <Ejercicio key={j} numero={j + 2} ejercicio={ejercicio} imagenes={imagenes} />
-      ))}
     </View>
   );
 }
 
-function Progresiones({ progresiones }: { progresiones: DatosPdf["progresiones"] }) {
+/** Texto de cierre de Ajustes: va al final del documento. */
+function Cierre({ texto }: { texto: string }) {
   return (
-    <View>
-      {progresiones.map((p, i) => {
-        const fila = (
-          <View key={p.semana} style={s.progresion} wrap={false}>
-            <Text style={s.progresionSemana}>Semana {p.semana}</Text>
-            <View style={s.cuerpo}>
-              {p.descripciones.map((d, j) => (
-                <Text key={j}>{d}</Text>
-              ))}
-            </View>
-          </View>
-        );
-        // El título va pegado a la primera semana.
-        return i === 0 ? (
-          <View key={p.semana} wrap={false}>
-            <Text style={s.seccionTitulo}>Progresión semanal</Text>
-            {fila}
-          </View>
-        ) : (
-          fila
-        );
-      })}
+    <View style={[s.caja, s.cierre]} wrap={false}>
+      <Text>{texto}</Text>
     </View>
+  );
+}
+
+/** Una hoja (o más) con el pie; el contenido va en la View con el interlineado. */
+function Hoja({ pie, children }: { pie: string; children: ReactNode }) {
+  return (
+    <Page size="A4" style={s.pagina}>
+      <Pie texto={pie} />
+      <View style={s.contenido}>{children}</View>
+    </Page>
   );
 }
 
 export function DocumentoRutina({ datos, imagenes }: { datos: DatosPdf; imagenes: ImagenesPdf }) {
-  const { rutina, marca } = datos;
+  const { rutina, marca, dias, progresiones } = datos;
   const logo = marca.logo ? imagenes.get(`${marca.logo.bucket}/${marca.logo.path}`) : undefined;
-  const hayMarca = Boolean(logo || marca.nombre || marca.contacto.length > 0);
   const pie = [rutina.nombre, rutina.para].filter(Boolean).join(" · ");
+  const encabezado = <EncabezadoRutina datos={datos} logo={logo} />;
+  const cierre: Elemento | null = marca.textoPie
+    ? { nodo: <Cierre texto={marca.textoPie} />, renglones: renglones(marca.textoPie, 95) }
+    : null;
+  const semanas = progresiones.map(
+    (p): Elemento => ({ nodo: <Semana progresion={p} />, renglones: renglonesSemana(p) }),
+  );
+  const [primeraSemana, ...otrasSemanas] = semanas;
 
   return (
     <Document
@@ -270,62 +456,39 @@ export function DocumentoRutina({ datos, imagenes }: { datos: DatosPdf; imagenes
       producer="Rutify"
       language="es-AR"
     >
-      <Page size="A4" style={s.pagina}>
-        {/* Pie de cada página. */}
-        <View style={s.pie} fixed>
-          <Text>{pie}</Text>
-          <Text render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`} />
-        </View>
+      {dias.length === 0 && (
+        <Hoja pie={pie}>
+          {encabezado}
+          {!primeraSemana && cierre?.nodo}
+        </Hoja>
+      )}
 
-        <View style={s.contenido}>
-          {hayMarca && (
-            <View style={s.marca}>
-              {/* eslint-disable-next-line jsx-a11y/alt-text -- Image de react-pdf no tiene alt */}
-              {logo && <Image src={logo} style={s.logo} />}
-              <View>
-                {marca.nombre && <Text style={s.marcaNombre}>{marca.nombre}</Text>}
-                {marca.contacto.length > 0 && (
-                  <Text style={s.contacto}>{marca.contacto.join("   ·   ")}</Text>
-                )}
-              </View>
-            </View>
-          )}
+      {dias.map((dia, i) => {
+        const [primero, ...resto] = dia.ejercicios.map(
+          (ejercicio, j): Elemento => ({
+            nodo: <Ejercicio numero={j + 1} ejercicio={ejercicio} imagenes={imagenes} />,
+            renglones: renglonesEjercicio(ejercicio),
+          }),
+        );
+        return (
+          <Hoja key={i} pie={pie}>
+            {i === 0 && encabezado}
+            <Seccion
+              titulo={dia.nombre}
+              detalle={dia.indicaciones}
+              primero={primero ?? { nodo: <Text style={s.diaVacio}>Sin ejercicios.</Text>, renglones: 1 }}
+              resto={resto}
+              cierre={i === dias.length - 1 && !primeraSemana ? cierre : null}
+            />
+          </Hoja>
+        );
+      })}
 
-          <Text style={s.titulo}>{rutina.nombre}</Text>
-          {(rutina.para || rutina.periodo) && (
-            <Text style={s.subtitulo}>
-              {rutina.para && <Text style={s.para}>{rutina.para}</Text>}
-              {rutina.para && rutina.periodo && "   ·   "}
-              {rutina.periodo}
-            </Text>
-          )}
-
-          {rutina.objetivo && (
-            <View style={s.caja}>
-              <Text style={s.cajaEtiqueta}>Objetivo</Text>
-              <Text>{rutina.objetivo}</Text>
-            </View>
-          )}
-          {rutina.notas && (
-            <View style={s.caja}>
-              <Text style={s.cajaEtiqueta}>Indicaciones generales</Text>
-              <Text>{rutina.notas}</Text>
-            </View>
-          )}
-
-          {datos.dias.map((dia, i) => (
-            <Dia key={i} dia={dia} imagenes={imagenes} />
-          ))}
-
-          {datos.progresiones.length > 0 && <Progresiones progresiones={datos.progresiones} />}
-
-          {marca.textoPie && (
-            <View style={[s.caja, { marginTop: 20 }]} wrap={false}>
-              <Text>{marca.textoPie}</Text>
-            </View>
-          )}
-        </View>
-      </Page>
+      {primeraSemana && (
+        <Hoja pie={pie}>
+          <Seccion titulo="Progresión semanal" primero={primeraSemana} resto={otrasSemanas} cierre={cierre} />
+        </Hoja>
+      )}
     </Document>
   );
 }
