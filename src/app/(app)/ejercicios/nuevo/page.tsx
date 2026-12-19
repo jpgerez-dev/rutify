@@ -15,7 +15,7 @@ export default async function PaginaNuevoEjercicio() {
       <VolverA href="/ejercicios">Ejercicios</VolverA>
       <EncabezadoPagina
         titulo="Nuevo ejercicio"
-        descripcion="Solo el nombre y un músculo principal son obligatorios."
+        descripcion="Solo el nombre es obligatorio: fotos, músculos y detalles los podés sumar después."
       />
       <FormularioEjercicio modo="crear" usuarioId={usuario.id} />
     </div>
